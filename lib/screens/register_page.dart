@@ -1,4 +1,3 @@
-
 import 'dart:ui';
 import 'dart:async';
 import 'dart:convert';
@@ -7,9 +6,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:get/get.dart';
+import 'package:beatflirt/Api_services/api_service.dart';
+import 'package:beatflirt/model/location_model.dart';
+import 'terms_and_conditions_popup_signup.dart';
+import 'privacy_policy_signup.dart';
+import '../core/utils/custom_snackbar.dart';
 
 import '../providers/register_provider.dart';
 import 'home_screen.dart';
+import '../beatflirt_landing_page.dart';
+
 
 class RegisterPage extends ConsumerStatefulWidget {
   const RegisterPage({super.key});
@@ -20,6 +26,7 @@ class RegisterPage extends ConsumerStatefulWidget {
 
 class _RegisterPageState extends ConsumerState<RegisterPage> {
   final _formKey = GlobalKey<FormState>();
+  final ApiService _api = ApiService();
 
   // ── Controllers ──────────────────────────────────
   final TextEditingController _nameController            = TextEditingController();
@@ -45,8 +52,54 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
   String _mapUrl           = '';
   String _formattedAddress = '';
 
-  List<_LocationSuggestion> _locationSuggestions = [];
+  List<LocationSuggestion> _locationSuggestions = [];
   Timer? _locationDebounce;
+
+  bool? _isUsernameAvailable;
+  String? _usernameStatusMessage;
+  Timer? _usernameDebounce;
+
+  Future<void> _checkUsernameAvailability(String username) async {
+    final name = username.trim();
+    if (name.length < 2) {
+      setState(() {
+        _isUsernameAvailable = null;
+        _usernameStatusMessage = null;
+      });
+      return;
+    }
+
+    try {
+      final response = await http.get(
+        Uri.parse('https://app.beatflirtevent.com/App/user/getusername/$name'),
+      );
+      if (response.statusCode == 200 || response.statusCode == 404) {
+        final data = json.decode(response.body);
+        final status = data['status']?.toString();
+        
+        setState(() {
+          if (status == '404') {
+            _isUsernameAvailable = true;
+            _usernameStatusMessage = 'The username is available.';
+          } else {
+            _isUsernameAvailable = false;
+            _usernameStatusMessage = 'The username is already used.';
+          }
+        });
+      } else {
+        setState(() {
+          _isUsernameAvailable = null;
+          _usernameStatusMessage = null;
+        });
+      }
+    } catch (e) {
+      debugPrint('Error checking username: $e');
+      setState(() {
+        _isUsernameAvailable = null;
+        _usernameStatusMessage = null;
+      });
+    }
+  }
 
   Future<void> _searchLocations(String query) async {
     final q = query.trim();
@@ -57,34 +110,16 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
       return;
     }
     try {
-      final uri = Uri.parse(
-        'https://maps.googleapis.com/maps/api/place/autocomplete/json?input=${Uri.encodeQueryComponent(q)}&key=AIzaSyDTYoTj_UeBdzy9d3_-kNngDpwqQIzKDJk',
-      );
-      final res = await http.get(uri);
-      if (res.statusCode == 200) {
-        final decoded = jsonDecode(res.body);
-        if (decoded['predictions'] is List) {
-          final items = (decoded['predictions'] as List)
-              .whereType<Map>()
-              .map(
-                (m) => _LocationSuggestion(
-                  name: (m['description'] ?? m['name'] ?? '').toString(),
-                  placeId: (m['place_id'] ?? '').toString(),
-                ),
-              )
-              .where((e) => e.name.isNotEmpty && e.placeId.isNotEmpty)
-              .toList();
-          setState(() {
-            _locationSuggestions = items;
-          });
-        }
-      }
+      final items = await _api.searchPlacesAutocomplete(q);
+      setState(() {
+        _locationSuggestions = items;
+      });
     } catch (e) {
       debugPrint('Error searching location: $e');
     }
   }
 
-  Future<void> _selectLocationSuggestion(_LocationSuggestion item) async {
+  Future<void> _selectLocationSuggestion(LocationSuggestion item) async {
     setState(() {
       _locationController.text = item.name;
       _formattedAddress = item.name;
@@ -92,22 +127,13 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
       _locationSuggestions = [];
     });
     try {
-      final detailsUri = Uri.parse(
-        'https://maps.googleapis.com/maps/api/place/details/json?place_id=${item.placeId}&fields=geometry&key=AIzaSyDTYoTj_UeBdzy9d3_-kNngDpwqQIzKDJk',
-      );
-      final res = await http.get(detailsUri);
-      if (res.statusCode == 200) {
-        final decoded = jsonDecode(res.body);
-        final geometry = decoded['result']?['geometry'];
-        final lat = geometry?['location']?['lat']?.toString();
-        final lng = geometry?['location']?['lng']?.toString();
-        if (lat != null && lng != null) {
-          setState(() {
-            _lat = lat;
-            _lng = lng;
-            _mapUrl = 'https://maps.google.com/?q=$lat,$lng';
-          });
-        }
+      final details = await _api.getPlaceDetails(item.placeId);
+      if (details != null) {
+        setState(() {
+          _lat = details['lat'].toString();
+          _lng = details['lng'].toString();
+          _mapUrl = details['map_url'].toString();
+        });
       }
     } catch (e) {
       debugPrint('Error getting place details: $e');
@@ -133,6 +159,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
   @override
   void dispose() {
     _locationDebounce?.cancel();
+    _usernameDebounce?.cancel();
     _nameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
@@ -169,11 +196,10 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
     // ════════════════════════════════════════════════
     if (_profileType == 'single') {
       if (_singleGender == null) {
-        Get.snackbar(
+        CustomSnackbar.show(
           "Required",
           "Please select your gender",
-          backgroundColor: Colors.orange,
-          colorText: Colors.white,
+          isError: true,
         );
         return;
       }
@@ -196,11 +222,10 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
     // ════════════════════════════════════════════════
     } else {
       if (_coupleGenderFrom == null || _coupleGenderTo == null) {
-        Get.snackbar(
+        CustomSnackbar.show(
           "Required",
           "Please select gender for both partners",
-          backgroundColor: Colors.orange,
-          colorText: Colors.white,
+          isError: true,
         );
         return;
       }
@@ -224,27 +249,18 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
 
     if (result.$2) {
       // ✅ Success — token already saved by provider via AuthService.login()
-      Navigator.pushAndRemoveUntil(
-        context,
-        MaterialPageRoute(builder: (_) => const HomePage()),
-        (route) => false,
-      );
-      Get.snackbar(
+      Get.offAll(() => const HomePage());
+      CustomSnackbar.show(
         "Success 🎉",
         result.$1,
-        duration: const Duration(seconds: 3),
-        backgroundColor: Colors.green,
-        colorText: Colors.white,
+        isError: false,
       );
     } else {
       // ❌ Failed
-      Get.snackbar(
+      CustomSnackbar.show(
         "Registration Failed",
         "Please Try Again",
-        // result.$1,
-        duration: const Duration(seconds: 3),
-        backgroundColor: Colors.red,
-        colorText: Colors.white,
+        isError: true,
       );
     }
   }
@@ -356,20 +372,29 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 // Logo
-                 Image.asset(
-                  _logoImage,
-                  width: 120,
-                  fit: BoxFit.contain,
-                  errorBuilder: (_, __, ___) {
-                    return const Text(
-                      "Beat Flirt",
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 26,
-                        fontWeight: FontWeight.bold,
-                      ),
+                GestureDetector(
+                  onTap: () {
+                    Navigator.pushAndRemoveUntil(
+                      context,
+                      MaterialPageRoute(builder: (_) => const BeatFlirtLandingPage()),
+                      (route) => false,
                     );
                   },
+                  child: Image.asset(
+                    _logoImage,
+                    width: 120,
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, __, ___) {
+                      return const Text(
+                        "Beat Flirt",
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 26,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      );
+                    },
+                  ),
                 ),
 
                 const SizedBox(height: 18),
@@ -406,6 +431,12 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                   inputFormatters: [
                     FilteringTextInputFormatter.allow(RegExp(r'[a-zA-Z0-9]')),
                   ],
+                  onChanged: (val) {
+                    _usernameDebounce?.cancel();
+                    _usernameDebounce = Timer(const Duration(milliseconds: 500), () {
+                      _checkUsernameAvailability(val);
+                    });
+                  },
                   validator: (value) {
                     if (value == null || value.trim().isEmpty) {
                       return "Please enter username";
@@ -416,9 +447,29 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                     if (!RegExp(r'^[a-zA-Z0-9]+$').hasMatch(value.trim())) {
                       return "Username can contain only letters and numbers";
                     }
+                    if (_isUsernameAvailable == false) {
+                      return "The username is already used.";
+                    }
                     return null;
                   },
                 ),
+                if (_usernameStatusMessage != null) ...[
+                  const SizedBox(height: 6),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Text(
+                      _usernameStatusMessage!,
+                      style: TextStyle(
+                        color: _isUsernameAvailable == true
+                            ? const Color(0xFF00FF7F) // Vibrant Green
+                            : const Color(0xFFFF4D4D), // Red
+                        fontSize: 13,
+                        fontStyle: FontStyle.italic,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ],
 
                 const SizedBox(height: 14),
 
@@ -587,7 +638,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                 const SizedBox(height: 8),
 
                 const Text(
-                  "Erotic Dating for Swingers, Open-Minded Couples & Singles",
+                  "Exotic Dating for Swingers, Open-Minded Couples & Singles",
                   textAlign: TextAlign.center,
                   style: TextStyle(color: Color(0xFFE8EAF0), fontSize: 12),
                 ),
@@ -598,20 +649,34 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                   alignment: WrapAlignment.center,
                   children: [
                     TextButton(
-                      onPressed: () => _showInfoDialog(
-                        title: "Terms and Conditions",
-                        message: "Terms and Conditions content can be added here.",
-                      ),
+                      onPressed: () async {
+                        final accepted = await Navigator.push<bool>(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const TermsAndConditionsScreen(),
+                          ),
+                        );
+                        if (accepted == true) {
+                          setState(() {
+                            _acceptedTerms = true;
+                            _showTermsError = false;
+                          });
+                        }
+                      },
                       child: const Text(
                         "Terms and Conditions",
                         style: TextStyle(color: Color(0xFF6C7CFF), fontSize: 12),
                       ),
                     ),
                     TextButton(
-                      onPressed: () => _showInfoDialog(
-                        title: "Privacy Policy",
-                        message: "Privacy Policy content can be added here.",
-                      ),
+                      onPressed: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const PrivacyPolicyScreen(),
+                          ),
+                        );
+                      },
                       child: const Text(
                         "Privacy Policy",
                         style: TextStyle(color: Color(0xFF6C7CFF), fontSize: 12),
@@ -929,10 +994,20 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                     style: TextStyle(color: Colors.white, fontSize: 13),
                   ),
                   InkWell(
-                    onTap: () => _showInfoDialog(
-                      title: "Terms and Conditions",
-                      message: "Terms and Conditions content can be added here.",
-                    ),
+                    onTap: () async {
+                      final accepted = await Navigator.push<bool>(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const TermsAndConditionsScreen(),
+                        ),
+                      );
+                      if (accepted == true) {
+                        setState(() {
+                          _acceptedTerms = true;
+                          _showTermsError = false;
+                        });
+                      }
+                    },
                     child: const Text(
                       "Terms and Conditions",
                       style: TextStyle(
@@ -1043,10 +1118,4 @@ class _GradientRegisterButton extends StatelessWidget {
       ),
     );
   }
-}
-
-class _LocationSuggestion {
-  final String name;
-  final String placeId;
-  const _LocationSuggestion({required this.name, required this.placeId});
 }

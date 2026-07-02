@@ -78,6 +78,12 @@ flutter:
     - assets/logo/
     - assets/svg/
     - assets/img/
+    - assets/icons/
+    - assets/home/
+    - assets/home/feature/
+    - assets/home/event/
+    - assets/home/login-signup/
+    - assets/home/testimonials/
     - assets/
  
 

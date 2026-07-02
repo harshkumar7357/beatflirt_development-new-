@@ -1,3 +1,4 @@
+import '../../core/utils/custom_snackbar.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -267,12 +268,11 @@ class _SpeedDatePageState extends State<SpeedDatePage> {
 
   void _snack(String message, {bool error = false}) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: error ? Colors.red.shade700 : Colors.green.shade700,
-      ),
-    );
+    CustomSnackbar.show(
+          'Notification',
+          message,
+          isError: false,
+        );
   }
 
   void _changeTab(int index) {

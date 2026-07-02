@@ -1,5 +1,6 @@
 
 
+import '../../core/utils/custom_snackbar.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -286,12 +287,10 @@ class _AccountPageState extends ConsumerState<AccountPage> {
     if (!mounted) return;
     final errors = results.whereType<String>().toList();
     if (errors.isNotEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          duration: const Duration(seconds: 5),
-          // content: Text(errors.join(' | ')),
-          content:Text('No Internet Commection')
-        ),
+      CustomSnackbar.show(
+        'Notification',
+        errors.join(' | '),
+        isError: true,
       );
     }
   }
@@ -307,12 +306,17 @@ class _AccountPageState extends ConsumerState<AccountPage> {
       _oldPasswordController.clear();
       _newPasswordController.clear();
       _confirmPasswordController.clear();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Password updated successfully')),
+      CustomSnackbar.show(
+        'Notification',
+        'Password updated successfully',
+        isError: false,
       );
     } else {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(error)));
+      CustomSnackbar.show(
+        'Notification',
+        error,
+        isError: true,
+      );
     }
   }
 
@@ -344,8 +348,10 @@ class _AccountPageState extends ConsumerState<AccountPage> {
     final error = await ref.read(accountProvider.notifier).deleteAccount();
     if (!mounted) return;
     if (error == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('User deleted successfully')),
+      CustomSnackbar.show(
+        'Notification',
+        'User deleted successfully',
+        isError: false,
       );
       Navigator.pushAndRemoveUntil(
         context,
@@ -353,8 +359,11 @@ class _AccountPageState extends ConsumerState<AccountPage> {
             (_) => false,
       );
     } else {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(error)));
+      CustomSnackbar.show(
+        'Notification',
+        error,
+        isError: true,
+      );
     }
   }
 

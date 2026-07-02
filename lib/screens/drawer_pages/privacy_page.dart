@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../core/utils/custom_snackbar.dart';
 
 const String _apiBase = 'https://app.beatflirtevent.com/App';
 
@@ -288,11 +289,10 @@ class _PrivacySettingsPageState extends State<PrivacySettingsPage> {
 
   void _snack(String message, {bool error = false}) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: error ? Colors.red.shade700 : Colors.green.shade700,
-      ),
+    CustomSnackbar.show(
+      error ? 'Error' : 'Notification',
+      message,
+      isError: error,
     );
   }
 

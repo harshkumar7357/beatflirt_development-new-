@@ -4,470 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:beatflirt/core/services/token_services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
-import 'package:http/http.dart' as http;
+import 'package:beatflirt/model/my_profile_model.dart';
+import 'package:beatflirt/Api_services/api_service.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
-// ═══════════════════════════════════════════════════════════════════
-//                          MODEL
-// ═══════════════════════════════════════════════════════════════════
-
-class ViewSingleProfileData {
-  final String id;
-  final String username;
-  final String email;
-  final String profileType;
-  final String genderProfileType;
-  final String singleProfileGenderFrom;
-  final String coupleProfileGenderFrom;
-  final String coupleProfileGenderTo;
-  final String singleFullName;
-  final String coupleFullNameFrom;
-  final String coupleFullNameTo;
-  final String created;
-  final String lastPayment;
-  final String expireDate;
-  final String lat;
-  final String lng;
-  final String city;
-  final String placeId;
-  final String mapUrl;
-  final String address;
-  final String? lat1;
-  final String? lng1;
-  final String? city1;
-  final String? placeId1;
-  final String? mapUrl1;
-  final String? address1;
-  final String? distance;
-  final String person1Name;
-  final String person2Name;
-  final String coupleMaleFemaleSwingers;
-  final String coupleMaleFemaleHookupMeetup;
-  final String coupleFemaleFemaleSwingers;
-  final String coupleFemaleFemaleHookupMeetup;
-  final String coupleMaleMaleSwingers;
-  final String coupleMaleMaleHookupMeetup;
-  final String coupleMaleSwingers;
-  final String coupleMaleHookupMeetup;
-  final String coupleFemaleSwingers;
-  final String coupleFemaleHookupMeetup;
-  final String coupleTransgenderSwingers;
-  final String coupleTransgenderHookupMeetup;
-  final String? text;
-  final String? comment;
-  final String person1Dob;
-  final int age;
-  final String? person1BodyHair;
-  final String? height1Type;
-  final String? weight1Type;
-  final String? person1Height;
-  final String? person1Weight;
-  final String? person1BodyType;
-  final String? person1EthnicBackground;
-  final String? person1Piercings;
-  final String? person1Tattoos;
-  final String? person1LanguageSpoken;
-  final String? person1Circumcised;
-  final String? person1Smoking;
-  final String? person1Drinking;
-  final String? person1IntelligenceImportance;
-  final String? person1Sexuality;
-  final String? person1RelationshipOrientation;
-  final String? person1LooksImportant;
-  final String person2Dob;
-  final int age2;
-  final String? person2BodyHair;
-  final String? height2Type;
-  final String? weight2Type;
-  final String? person2Height;
-  final String? person2Weight;
-  final String? person2BodyType;
-  final String? person2EthnicBackground;
-  final String? person2Piercings;
-  final String? person2Tattoos;
-  final String? person2LanguageSpoken;
-  final String? person2Circumcised;
-  final String? person2Smoking;
-  final String? person2Drinking;
-  final String? person2IntelligenceImportance;
-  final String? person2Sexuality;
-  final String? person2RelationshipOrientation;
-  final String? person2LooksImportant;
-
-  ViewSingleProfileData({
-    required this.id,
-    required this.username,
-    required this.email,
-    required this.profileType,
-    required this.genderProfileType,
-    required this.singleProfileGenderFrom,
-    required this.coupleProfileGenderFrom,
-    required this.coupleProfileGenderTo,
-    required this.singleFullName,
-    required this.coupleFullNameFrom,
-    required this.coupleFullNameTo,
-    required this.created,
-    required this.lastPayment,
-    required this.expireDate,
-    required this.lat,
-    required this.lng,
-    required this.city,
-    required this.placeId,
-    required this.mapUrl,
-    required this.address,
-    this.lat1,
-    this.lng1,
-    this.city1,
-    this.placeId1,
-    this.mapUrl1,
-    this.address1,
-    this.distance,
-    required this.person1Name,
-    required this.person2Name,
-    required this.coupleMaleFemaleSwingers,
-    required this.coupleMaleFemaleHookupMeetup,
-    required this.coupleFemaleFemaleSwingers,
-    required this.coupleFemaleFemaleHookupMeetup,
-    required this.coupleMaleMaleSwingers,
-    required this.coupleMaleMaleHookupMeetup,
-    required this.coupleMaleSwingers,
-    required this.coupleMaleHookupMeetup,
-    required this.coupleFemaleSwingers,
-    required this.coupleFemaleHookupMeetup,
-    required this.coupleTransgenderSwingers,
-    required this.coupleTransgenderHookupMeetup,
-    this.text,
-    this.comment,
-    required this.person1Dob,
-    required this.age,
-    this.person1BodyHair,
-    this.height1Type,
-    this.weight1Type,
-    this.person1Height,
-    this.person1Weight,
-    this.person1BodyType,
-    this.person1EthnicBackground,
-    this.person1Piercings,
-    this.person1Tattoos,
-    this.person1LanguageSpoken,
-    this.person1Circumcised,
-    this.person1Smoking,
-    this.person1Drinking,
-    this.person1IntelligenceImportance,
-    this.person1Sexuality,
-    this.person1RelationshipOrientation,
-    this.person1LooksImportant,
-    required this.person2Dob,
-    required this.age2,
-    this.person2BodyHair,
-    this.height2Type,
-    this.weight2Type,
-    this.person2Height,
-    this.person2Weight,
-    this.person2BodyType,
-    this.person2EthnicBackground,
-    this.person2Piercings,
-    this.person2Tattoos,
-    this.person2LanguageSpoken,
-    this.person2Circumcised,
-    this.person2Smoking,
-    this.person2Drinking,
-    this.person2IntelligenceImportance,
-    this.person2Sexuality,
-    this.person2RelationshipOrientation,
-    this.person2LooksImportant,
-  });
-
-  ViewSingleProfileData copyWith({
-    String? id,
-    String? username,
-    String? email,
-    String? profileType,
-    String? genderProfileType,
-    String? singleProfileGenderFrom,
-    String? coupleProfileGenderFrom,
-    String? coupleProfileGenderTo,
-    String? singleFullName,
-    String? coupleFullNameFrom,
-    String? coupleFullNameTo,
-    String? created,
-    String? lastPayment,
-    String? expireDate,
-    String? lat,
-    String? lng,
-    String? city,
-    String? placeId,
-    String? mapUrl,
-    String? address,
-    String? lat1,
-    String? lng1,
-    String? city1,
-    String? placeId1,
-    String? mapUrl1,
-    String? address1,
-    String? distance,
-    String? person1Name,
-    String? person2Name,
-    String? coupleMaleFemaleSwingers,
-    String? coupleMaleFemaleHookupMeetup,
-    String? coupleFemaleFemaleSwingers,
-    String? coupleFemaleFemaleHookupMeetup,
-    String? coupleMaleMaleSwingers,
-    String? coupleMaleMaleHookupMeetup,
-    String? coupleMaleSwingers,
-    String? coupleMaleHookupMeetup,
-    String? coupleFemaleSwingers,
-    String? coupleFemaleHookupMeetup,
-    String? coupleTransgenderSwingers,
-    String? coupleTransgenderHookupMeetup,
-    String? text,
-    String? comment,
-    String? person1Dob,
-    int? age,
-    String? person1BodyHair,
-    String? height1Type,
-    String? weight1Type,
-    String? person1Height,
-    String? person1Weight,
-    String? person1BodyType,
-    String? person1EthnicBackground,
-    String? person1Piercings,
-    String? person1Tattoos,
-    String? person1LanguageSpoken,
-    String? person1Circumcised,
-    String? person1Smoking,
-    String? person1Drinking,
-    String? person1IntelligenceImportance,
-    String? person1Sexuality,
-    String? person1RelationshipOrientation,
-    String? person1LooksImportant,
-    String? person2Dob,
-    int? age2,
-    String? person2BodyHair,
-    String? height2Type,
-    String? weight2Type,
-    String? person2Height,
-    String? person2Weight,
-    String? person2BodyType,
-    String? person2EthnicBackground,
-    String? person2Piercings,
-    String? person2Tattoos,
-    String? person2LanguageSpoken,
-    String? person2Circumcised,
-    String? person2Smoking,
-    String? person2Drinking,
-    String? person2IntelligenceImportance,
-    String? person2Sexuality,
-    String? person2RelationshipOrientation,
-    String? person2LooksImportant,
-  }) {
-    return ViewSingleProfileData(
-      id: id ?? this.id,
-      username: username ?? this.username,
-      email: email ?? this.email,
-      profileType: profileType ?? this.profileType,
-      genderProfileType: genderProfileType ?? this.genderProfileType,
-      singleProfileGenderFrom: singleProfileGenderFrom ?? this.singleProfileGenderFrom,
-      coupleProfileGenderFrom: coupleProfileGenderFrom ?? this.coupleProfileGenderFrom,
-      coupleProfileGenderTo: coupleProfileGenderTo ?? this.coupleProfileGenderTo,
-      singleFullName: singleFullName ?? this.singleFullName,
-      coupleFullNameFrom: coupleFullNameFrom ?? this.coupleFullNameFrom,
-      coupleFullNameTo: coupleFullNameTo ?? this.coupleFullNameTo,
-      created: created ?? this.created,
-      lastPayment: lastPayment ?? this.lastPayment,
-      expireDate: expireDate ?? this.expireDate,
-      lat: lat ?? this.lat,
-      lng: lng ?? this.lng,
-      city: city ?? this.city,
-      placeId: placeId ?? this.placeId,
-      mapUrl: mapUrl ?? this.mapUrl,
-      address: address ?? this.address,
-      lat1: lat1 ?? this.lat1,
-      lng1: lng1 ?? this.lng1,
-      city1: city1 ?? this.city1,
-      placeId1: placeId1 ?? this.placeId1,
-      mapUrl1: mapUrl1 ?? this.mapUrl1,
-      address1: address1 ?? this.address1,
-      distance: distance ?? this.distance,
-      person1Name: person1Name ?? this.person1Name,
-      person2Name: person2Name ?? this.person2Name,
-      coupleMaleFemaleSwingers: coupleMaleFemaleSwingers ?? this.coupleMaleFemaleSwingers,
-      coupleMaleFemaleHookupMeetup: coupleMaleFemaleHookupMeetup ?? this.coupleMaleFemaleHookupMeetup,
-      coupleFemaleFemaleSwingers: coupleFemaleFemaleSwingers ?? this.coupleFemaleFemaleSwingers,
-      coupleFemaleFemaleHookupMeetup: coupleFemaleFemaleHookupMeetup ?? this.coupleFemaleFemaleHookupMeetup,
-      coupleMaleMaleSwingers: coupleMaleMaleSwingers ?? this.coupleMaleMaleSwingers,
-      coupleMaleMaleHookupMeetup: coupleMaleMaleHookupMeetup ?? this.coupleMaleMaleHookupMeetup,
-      coupleMaleSwingers: coupleMaleSwingers ?? this.coupleMaleSwingers,
-      coupleMaleHookupMeetup: coupleMaleHookupMeetup ?? this.coupleMaleHookupMeetup,
-      coupleFemaleSwingers: coupleFemaleSwingers ?? this.coupleFemaleSwingers,
-      coupleFemaleHookupMeetup: coupleFemaleHookupMeetup ?? this.coupleFemaleHookupMeetup,
-      coupleTransgenderSwingers: coupleTransgenderSwingers ?? this.coupleTransgenderSwingers,
-      coupleTransgenderHookupMeetup: coupleTransgenderHookupMeetup ?? this.coupleTransgenderHookupMeetup,
-      text: text ?? this.text,
-      comment: comment ?? this.comment,
-      person1Dob: person1Dob ?? this.person1Dob,
-      age: age ?? this.age,
-      person1BodyHair: person1BodyHair ?? this.person1BodyHair,
-      height1Type: height1Type ?? this.height1Type,
-      weight1Type: weight1Type ?? this.weight1Type,
-      person1Height: person1Height ?? this.person1Height,
-      person1Weight: person1Weight ?? this.person1Weight,
-      person1BodyType: person1BodyType ?? this.person1BodyType,
-      person1EthnicBackground: person1EthnicBackground ?? this.person1EthnicBackground,
-      person1Piercings: person1Piercings ?? this.person1Piercings,
-      person1Tattoos: person1Tattoos ?? this.person1Tattoos,
-      person1LanguageSpoken: person1LanguageSpoken ?? this.person1LanguageSpoken,
-      person1Circumcised: person1Circumcised ?? this.person1Circumcised,
-      person1Smoking: person1Smoking ?? this.person1Smoking,
-      person1Drinking: person1Drinking ?? this.person1Drinking,
-      person1IntelligenceImportance: person1IntelligenceImportance ?? this.person1IntelligenceImportance,
-      person1Sexuality: person1Sexuality ?? this.person1Sexuality,
-      person1RelationshipOrientation: person1RelationshipOrientation ?? this.person1RelationshipOrientation,
-      person1LooksImportant: person1LooksImportant ?? this.person1LooksImportant,
-      person2Dob: person2Dob ?? this.person2Dob,
-      age2: age2 ?? this.age2,
-      person2BodyHair: person2BodyHair ?? this.person2BodyHair,
-      height2Type: height2Type ?? this.height2Type,
-      weight2Type: weight2Type ?? this.weight2Type,
-      person2Height: person2Height ?? this.person2Height,
-      person2Weight: person2Weight ?? this.person2Weight,
-      person2BodyType: person2BodyType ?? this.person2BodyType,
-      person2EthnicBackground: person2EthnicBackground ?? this.person2EthnicBackground,
-      person2Piercings: person2Piercings ?? this.person2Piercings,
-      person2Tattoos: person2Tattoos ?? this.person2Tattoos,
-      person2LanguageSpoken: person2LanguageSpoken ?? this.person2LanguageSpoken,
-      person2Circumcised: person2Circumcised ?? this.person2Circumcised,
-      person2Smoking: person2Smoking ?? this.person2Smoking,
-      person2Drinking: person2Drinking ?? this.person2Drinking,
-      person2IntelligenceImportance: person2IntelligenceImportance ?? this.person2IntelligenceImportance,
-      person2Sexuality: person2Sexuality ?? this.person2Sexuality,
-      person2RelationshipOrientation: person2RelationshipOrientation ?? this.person2RelationshipOrientation,
-      person2LooksImportant: person2LooksImportant ?? this.person2LooksImportant,
-    );
-  }
-
-  factory ViewSingleProfileData.fromJson(Map<String, dynamic> json) {
-    return ViewSingleProfileData(
-      id: json['id'] ?? '',
-      username: json['username'] ?? '',
-      email: json['email'] ?? '',
-      profileType: json['profile_type'] ?? '',
-      genderProfileType: json['gender_profile_type'] ?? '',
-      singleProfileGenderFrom: json['single_profile_gender_from'] ?? '',
-      coupleProfileGenderFrom: json['couple_profile_gender_from'] ?? '',
-      coupleProfileGenderTo: json['couple_profile_gender_to'] ?? '',
-      singleFullName: json['single_full_name'] ?? '',
-      coupleFullNameFrom: json['couple_full_name_from'] ?? '',
-      coupleFullNameTo: json['couple_full_name_to'] ?? '',
-      created: json['created'] ?? '',
-      lastPayment: json['last_payment'] ?? '',
-      expireDate: json['expire_date'] ?? '',
-      lat: json['lat'] ?? '',
-      lng: json['lng'] ?? '',
-      city: json['city'] ?? '',
-      placeId: json['place_id'] ?? '',
-      mapUrl: json['map_url'] ?? '',
-      address: json['address'] ?? '',
-      lat1: json['lat_1'],
-      lng1: json['lng_1'],
-      city1: json['city_1'],
-      placeId1: json['place_id_1'],
-      mapUrl1: json['map_url_1'],
-      address1: json['address_1'],
-      distance: json['distance'],
-      person1Name: (json['person1_name'] != null && json['person1_name'].toString().trim().isNotEmpty) ? json['person1_name'].toString() : 'Person 1',
-      person2Name: (json['person2_name'] != null && json['person2_name'].toString().trim().isNotEmpty) ? json['person2_name'].toString() : 'Person 2',
-      coupleMaleFemaleSwingers: json['couple_male_female_swingers'] ?? '0',
-      coupleMaleFemaleHookupMeetup:
-          json['couple_male_female_hookup_meetup'] ?? '0',
-      coupleFemaleFemaleSwingers:
-          json['couple_female_female_swingers'] ?? '0',
-      coupleFemaleFemaleHookupMeetup:
-          json['couple_female_female_hookup_meetup'] ?? '0',
-      coupleMaleMaleSwingers: json['couple_male_male_swingers'] ?? '0',
-      coupleMaleMaleHookupMeetup:
-          json['couple_male_male_hookup_meetup'] ?? '0',
-      coupleMaleSwingers: json['couple_male_swingers'] ?? '0',
-      coupleMaleHookupMeetup: json['couple_male_hookup_meetup'] ?? '0',
-      coupleFemaleSwingers: json['couple_female_swingers'] ?? '0',
-      coupleFemaleHookupMeetup: json['couple_female_hookup_meetup'] ?? '0',
-      coupleTransgenderSwingers: json['couple_transgender_swingers'] ?? '0',
-      coupleTransgenderHookupMeetup:
-          json['couple_transgender_hookup_meetup'] ?? '0',
-      text: json['text'],
-      comment: json['comment'],
-      person1Dob: json['person1_dob'] ?? '',
-      age: json['age'] ?? 0,
-      person1BodyHair: json['person1_body_hair'],
-      height1Type: json['height1_type'],
-      weight1Type: json['weight1_type'],
-      person1Height: json['person1_height'],
-      person1Weight: json['person1_weight'],
-      person1BodyType: json['person1_body_type'],
-      person1EthnicBackground: json['person1_ethnic_background'],
-      person1Piercings: json['person1_piercings'],
-      person1Tattoos: json['person1_tattoos'],
-      person1LanguageSpoken: json['person1_language_spoken'],
-      person1Circumcised: json['person1_circumcised'],
-      person1Smoking: json['person1_smoking'],
-      person1Drinking: json['person1_drinking'],
-      person1IntelligenceImportance: json['person1_intelligence_importance'],
-      person1Sexuality: json['person1_sexuality'],
-      person1RelationshipOrientation: json['person1_relationship_orientation'],
-      person1LooksImportant: json['person1_looks_important'],
-      person2Dob: json['person2_dob'] ?? '',
-      age2: json['age2'] ?? 0,
-      person2BodyHair: json['person2_body_hair'],
-      height2Type: json['height2_type'],
-      weight2Type: json['weight2_type'],
-      person2Height: json['person2_height'],
-      person2Weight: json['person2_weight'],
-      person2BodyType: json['person2_body_type'],
-      person2EthnicBackground: json['person2_ethnic_background'],
-      person2Piercings: json['person2_piercings'],
-      person2Tattoos: json['person2_tattoos'],
-      person2LanguageSpoken: json['person2_language_spoken'],
-      person2Circumcised: json['person2_circumcised'],
-      person2Smoking: json['person2_smoking'],
-      person2Drinking: json['person2_drinking'],
-      person2IntelligenceImportance: json['person2_intelligence_importance'],
-      person2Sexuality: json['person2_sexuality'],
-      person2RelationshipOrientation: json['person2_relationship_orientation'],
-      person2LooksImportant: json['person2_looks_important'],
-    );
-  }
-}
-
-class ViewSingleProfileState {
-  final bool isLoading;
-  final bool isError;
-  final String errorMessage;
-  final ViewSingleProfileData? data;
-  final String? profileImage;
-
-  ViewSingleProfileState({
-    this.isLoading = false,
-    this.isError = false,
-    this.errorMessage = '',
-    this.data,
-    this.profileImage,
-  });
-
-  ViewSingleProfileState copyWith({
-    bool? isLoading,
-    bool? isError,
-    String? errorMessage,
-    ViewSingleProfileData? data,
-    String? profileImage,
-  }) {
-    return ViewSingleProfileState(
-      isLoading: isLoading ?? this.isLoading,
-      isError: isError ?? this.isError,
-      errorMessage: errorMessage ?? this.errorMessage,
-      data: data ?? this.data,
-      profileImage: profileImage ?? this.profileImage,
-    );
-  }
-}
 
 // ═══════════════════════════════════════════════════════════════════
 //                          PROVIDER
@@ -517,87 +57,55 @@ class ViewSingleProfileNotifier extends Notifier<ViewSingleProfileState> {
       debugPrint('========== FETCHING PROFILE (HOME TAB) ==========');
       debugPrint('TOKEN length: ${token.length}');
 
-      final uri = Uri.parse(
-        'https://app.beatflirtevent.com/App/user/signle_user_profile',
-      );
+      final api = ApiService();
+      final res = await api.getSingleUserProfile(token: token);
 
-      final response = await http.post(
-        uri,
-        headers: {
-          'Authorization': 'Bearer $token',
-          'access-token': token,
-          'Content-Type': 'application/json',
-          'Accept': 'application/json',
-        },
-        body: jsonEncode({}),
-      );
+      if (res['status']?.toString() == '200' && res['data'] != null) {
+        var data = ViewSingleProfileData.fromJson(
+          Map<String, dynamic>.from(res['data'] as Map),
+        );
 
-      debugPrint('FETCH STATUS: ${response.statusCode}');
-      debugPrint('FETCH BODY: ${response.body}');
+        String? profileImgUrl;
+        try {
+          final imgRes = await api.getSingleUserProfileImage(token: token);
 
-      if (response.statusCode == 200) {
-        final Map<String, dynamic> jsonResponse =
-            jsonDecode(response.body) as Map<String, dynamic>;
-
-        if (jsonResponse['status'] == '200' && jsonResponse['data'] != null) {
-          var data = ViewSingleProfileData.fromJson(
-            Map<String, dynamic>.from(jsonResponse['data'] as Map),
-          );
-
-          String? profileImgUrl;
-          try {
-            final imgUri = Uri.parse(
-              'https://app.beatflirtevent.com/App/user/signle_user_profile_image',
-            );
-            final imgResponse = await http.get(
-              imgUri,
-              headers: {
-                'Authorization': 'Bearer $token',
-                'access-token': token,
-                'Accept': 'application/json',
-              },
-            );
-
-            if (imgResponse.statusCode == 200) {
-              final decodedImg = jsonDecode(imgResponse.body);
-              if (decodedImg is Map && decodedImg['status']?.toString() == '200') {
-                final imgList = decodedImg['data'];
-                if (imgList is List && imgList.isNotEmpty) {
-                  Map<String, dynamic>? selectedImg;
-                  for (final item in imgList) {
-                    if (item is Map && item['set_profile']?.toString() == '1') {
-                      selectedImg = Map<String, dynamic>.from(item);
-                      break;
-                    }
-                  }
-                  selectedImg ??= Map<String, dynamic>.from(imgList.first as Map);
-                  final rawPath = selectedImg['profile_image']?.toString() ?? '';
-
-                  if (rawPath.isNotEmpty) {
-                    String path = rawPath.trim();
-                    if (path.contains('public_html/app.beatflirtevent.com/')) {
-                      path = path.replaceFirst(
-                        '/home/beatflirtevent/public_html/app.beatflirtevent.com/',
-                        'https://app.beatflirtevent.com/',
-                      );
-                    }
-                    if (!path.startsWith('http') && !path.startsWith('/') && path.isNotEmpty) {
-                      if (path.startsWith('assets/images/')) {
-                        path = 'https://app.beatflirtevent.com/$path';
-                      } else {
-                        path = 'https://app.beatflirtevent.com/assets/images/$path';
-                      }
-                    } else if (path.startsWith('/assets/images/')) {
-                      path = 'https://app.beatflirtevent.com$path';
-                    }
-                    profileImgUrl = path;
-                  }
+          if (imgRes['status']?.toString() == '200') {
+            final imgList = imgRes['data'];
+            if (imgList is List && imgList.isNotEmpty) {
+              Map<String, dynamic>? selectedImg;
+              for (final item in imgList) {
+                if (item is Map && item['set_profile']?.toString() == '1') {
+                  selectedImg = Map<String, dynamic>.from(item);
+                  break;
                 }
               }
+              selectedImg ??= Map<String, dynamic>.from(imgList.first as Map);
+              final rawPath = selectedImg['profile_image']?.toString() ?? '';
+
+              if (rawPath.isNotEmpty) {
+                String path = rawPath.trim();
+                if (path.contains('public_html/app.beatflirtevent.com/')) {
+                  path = path.replaceFirst(
+                    '/home/beatflirtevent/public_html/app.beatflirtevent.com/',
+                    'https://app.beatflirtevent.com/',
+                  );
+                }
+                if (!path.startsWith('http') && !path.startsWith('/') && path.isNotEmpty) {
+                  if (path.startsWith('assets/images/')) {
+                    path = 'https://app.beatflirtevent.com/$path';
+                  } else {
+                    path = 'https://app.beatflirtevent.com/assets/images/$path';
+                  }
+                } else if (path.startsWith('/assets/images/')) {
+                  path = 'https://app.beatflirtevent.com$path';
+                }
+                profileImgUrl = path;
+              }
             }
-          } catch (e) {
-            debugPrint('Error fetching profile image: $e');
           }
+        } catch (e) {
+          debugPrint('Error fetching profile image: $e');
+        }
 
           if (data.person1Dob.isNotEmpty) {
             data = data.copyWith(age: calculateAge(data.person1Dob));
@@ -778,21 +286,14 @@ class ViewSingleProfileNotifier extends Notifier<ViewSingleProfileState> {
           );
 
           debugPrint('✅ Home tab profile loaded successfully');
-        } else {
-          state = state.copyWith(
-            isLoading: false,
-            isError: true,
-            errorMessage: 'Invalid response format',
-          );
-
-          debugPrint('❌ Invalid response format');
-        }
       } else {
         state = state.copyWith(
           isLoading: false,
           isError: true,
-          errorMessage: 'Failed to load profile: ${response.statusCode}',
+          errorMessage: 'Failed to load profile: ${res['message'] ?? res['status']}',
         );
+
+        debugPrint('❌ Failed to load profile');
       }
     } catch (e) {
       state = state.copyWith(
@@ -945,10 +446,129 @@ class _ViewSingleProfileHomeTabState
             ),
             const SizedBox(height: 16),
             TraitsSection(data: data),
+            const SizedBox(height: 16),
+            _bottomInfo(data),
             // const SizedBox(height: 16),
             // ProfileSummaryPanels(data: data),
           ],
         ),
+      ),
+    );
+  }
+
+  bool _flag(ViewSingleProfileData data, String key) {
+    switch (key) {
+      case 'couple_male_female_swingers':
+        return data.coupleMaleFemaleSwingers == '1';
+      case 'couple_female_female_swingers':
+        return data.coupleFemaleFemaleSwingers == '1';
+      case 'couple_male_male_swingers':
+        return data.coupleMaleMaleSwingers == '1';
+      case 'couple_male_swingers':
+        return data.coupleMaleSwingers == '1';
+      case 'couple_female_swingers':
+        return data.coupleFemaleSwingers == '1';
+      case 'couple_transgender_swingers':
+        return data.coupleTransgenderSwingers == '1';
+      case 'couple_male_female_hookup_meetup':
+        return data.coupleMaleFemaleHookupMeetup == '1';
+      case 'couple_female_female_hookup_meetup':
+        return data.coupleFemaleFemaleHookupMeetup == '1';
+      case 'couple_male_male_hookup_meetup':
+        return data.coupleMaleMaleHookupMeetup == '1';
+      case 'couple_male_hookup_meetup':
+        return data.coupleMaleHookupMeetup == '1';
+      case 'couple_female_hookup_meetup':
+        return data.coupleFemaleHookupMeetup == '1';
+      case 'couple_transgender_hookup_meetup':
+        return data.coupleTransgenderHookupMeetup == '1';
+      default:
+        return false;
+    }
+  }
+
+  bool _hasAny(ViewSingleProfileData data, List<String> keys) => keys.any((k) => _flag(data, k));
+
+  Widget _bottomInfo(ViewSingleProfileData data) {
+    final showSwingers = _hasAny(data, const [
+      'couple_male_female_swingers',
+      'couple_female_female_swingers',
+      'couple_male_male_swingers',
+      'couple_male_swingers',
+      'couple_female_swingers',
+      'couple_transgender_swingers',
+    ]);
+    final showHookups = _hasAny(data, const [
+      'couple_male_female_hookup_meetup',
+      'couple_female_female_hookup_meetup',
+      'couple_male_male_hookup_meetup',
+      'couple_male_hookup_meetup',
+      'couple_female_hookup_meetup',
+      'couple_transgender_hookup_meetup',
+    ]);
+    final showBio = (data.text != null && data.text!.isNotEmpty) || (data.comment != null && data.comment!.isNotEmpty);
+
+    if (!showSwingers && !showHookups && !showBio) {
+      return const SizedBox.shrink();
+    }
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (showSwingers)
+            _interestBlock(data, 'Swingers', const {
+              'couple_male_female_swingers': 'assets/icons/couple-logo.svg',
+              'couple_female_female_swingers': 'assets/icons/female-logo.svg',
+              'couple_male_male_swingers': 'assets/icons/male-logo.svg',
+              'couple_male_swingers': 'assets/icons/single-male.svg',
+              'couple_female_swingers': 'assets/icons/single-female.svg',
+              'couple_transgender_swingers': 'assets/icons/transgender-logo.svg',
+            }),
+          if (showHookups)
+            _interestBlock(data, 'HookUps/Meetups', const {
+              'couple_male_female_hookup_meetup': 'assets/icons/couple-logo.svg',
+              'couple_female_female_hookup_meetup': 'assets/icons/female-logo.svg',
+              'couple_male_male_hookup_meetup': 'assets/icons/male-logo.svg',
+              'couple_male_hookup_meetup': 'assets/icons/single-male.svg',
+              'couple_female_hookup_meetup': 'assets/icons/single-female.svg',
+              'couple_transgender_hookup_meetup': 'assets/icons/transgender-logo.svg',
+            }),
+          if (showBio) ...[
+            const Text('Bio', style: TextStyle(color: Colors.black, fontSize: 24, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 8),
+            Text('${data.text ?? ''}\n${data.comment ?? ''}'.trim(), style: const TextStyle(color: Colors.black87, fontSize: 13, height: 1.35)),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _interestBlock(ViewSingleProfileData data, String title, Map<String, String> flags) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: const TextStyle(color: Colors.black, fontSize: 24, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: flags.entries
+                .where((entry) => _flag(data, entry.key))
+                .map((entry) => SvgPicture.asset(
+                      entry.value,
+                      width: 24,
+                      height: 24,
+                      placeholderBuilder: (_) => const SizedBox(width: 24, height: 24),
+                    ))
+                .toList(),
+          ),
+        ],
       ),
     );
   }
@@ -1002,8 +622,9 @@ class ProfileCard extends StatelessWidget {
 
     final coupleTypes = <String>[];
     if (data.coupleMaleFemaleSwingers == '1') coupleTypes.add('Swingers');
-    if (data.coupleMaleFemaleHookupMeetup == '1')
+    if (data.coupleMaleFemaleHookupMeetup == '1') {
       coupleTypes.add('HookUps/Meetups');
+    }
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -1166,12 +787,7 @@ class _SingleTraitsTable extends StatelessWidget {
   Widget build(BuildContext context) {
     final traits = <_SingleTrait>[];
 
-    String formatValue(dynamic value) {
-      if (value == null || value.toString().isEmpty) {
-        return "I'm not comfortable sharing that";
-      }
-      return value.toString();
-    }
+
 
     final age = calculateAge(data.person1Dob);
     traits.add(_SingleTrait(

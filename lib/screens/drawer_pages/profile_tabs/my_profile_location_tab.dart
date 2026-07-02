@@ -1,23 +1,13 @@
-
 import 'dart:async';
 import 'dart:convert';
-
 import 'package:geocoding/geocoding.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
-
-// --- MODEL ---
-class LocationSuggestion {
-  const LocationSuggestion({
-    required this.name,
-    required this.placeId,
-  });
-
-  final String name;
-  final String placeId;
-}
+import 'package:beatflirt/model/location_model.dart';
+import '../../../core/utils/custom_snackbar.dart';
+import '../../../providers/profile_provider.dart';
 
 // --- STATE ---
 class LocationTabState {
@@ -67,7 +57,23 @@ class LocationTabState {
 // --- NOTIFIER ---
 class LocationTabNotifier extends Notifier<LocationTabState> {
   @override
-  LocationTabState build() => const LocationTabState();
+  LocationTabState build() {
+    final profileState = ref.watch(profileProvider);
+    final user = profileState.profile;
+    
+    // Fallback if not loaded
+    if (user == null) {
+      return const LocationTabState();
+    }
+    
+    final String initialLocation = user.locationDisplay;
+        
+    return LocationTabState(
+      selectedLocation: initialLocation,
+      selectedLat: double.tryParse(user.lat ?? ''),
+      selectedLng: double.tryParse(user.lng ?? ''),
+    );
+  }
 
   Future<void> selectSuggestion(LocationSuggestion item) async {
     state = state.copyWith(
@@ -236,12 +242,6 @@ class _MyProfileLocationTabState extends ConsumerState<MyProfileLocationTab> {
   final TextEditingController _searchController = TextEditingController();
   Timer? _searchDebounce;
 
-  // @override
-  // void initState() {
-  //   super.initState();
-  //   _fetchCurrentLocation();
-  // }
-
   @override
   void initState() {
     super.initState();
@@ -262,9 +262,11 @@ class _MyProfileLocationTabState extends ConsumerState<MyProfileLocationTab> {
         .read(locationTabProvider.notifier)
         .fetchCurrentLocation();
     if (error != null && mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(error)));
+      CustomSnackbar.show(
+        'Location Detection',
+        error,
+        isError: true,
+      );
     }
   }
 
@@ -273,9 +275,11 @@ class _MyProfileLocationTabState extends ConsumerState<MyProfileLocationTab> {
         .read(locationTabProvider.notifier)
         .searchLocations(query);
     if (error != null && mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(error)));
+      CustomSnackbar.show(
+        'Location Search',
+        error,
+        isError: true,
+      );
     }
   }
 
@@ -295,184 +299,196 @@ class _MyProfileLocationTabState extends ConsumerState<MyProfileLocationTab> {
       physics: const AlwaysScrollableScrollPhysics(),
       child: Container(
         width: double.infinity,
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: const Color(0xFFE8E0F2)),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Location Settings',
-              style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'Auto-detect your location or search manually.',
-              style: TextStyle(color: Colors.grey[700]),
-            ),
-            const SizedBox(height: 14),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: state.isLoadingCurrent
-                        ? null
-                        : _fetchCurrentLocation,
-                    icon: state.isLoadingCurrent
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.my_location),
-                    label: Text(
-                      state.isLoadingCurrent
-                          ? 'Detecting...'
-                          : 'Use Current Location',
+        color: const Color(0xFFFAF0F6), // Clean premium rose canvas background
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+        child: Container(
+          width: double.infinity,
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: const Color(0xFFEADBEC)),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF3B0827).withValues(alpha: 0.05),
+                blurRadius: 15,
+                offset: const Offset(0, 5),
+              ),
+            ],
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 26),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Your Current location is',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                  color: Colors.black54,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                state.selectedLocation,
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.black,
+                ),
+              ),
+              const SizedBox(height: 18),
+              // Custom search input bar exactly like reference
+              Container(
+                height: 48,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(24),
+                  border: Border.all(color: const Color(0xFF8B4D73), width: 1.2),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: TextField(
+                          onTapOutside: (_) {
+                            FocusManager.instance.primaryFocus!.unfocus();
+                          },
+                          controller: _searchController,
+                          textInputAction: TextInputAction.search,
+                          onChanged: _onSearchChanged,
+                          onSubmitted: _searchLocations,
+                          decoration: const InputDecoration(
+                            hintText: 'Enter Location',
+                            hintStyle: TextStyle(color: Colors.grey, fontSize: 14),
+                            border: InputBorder.none,
+                            isDense: true,
+                            contentPadding: EdgeInsets.zero,
+                          ),
+                        ),
+                      ),
+                    ),
+                    GestureDetector(
+                      onTap: state.isSearching
+                          ? null
+                          : () => _searchLocations(_searchController.text),
+                      child: Container(
+                        width: 54,
+                        height: double.infinity,
+                        decoration: const BoxDecoration(
+                          color: Color(0xFF3B0827), // Burgundy button color
+                          borderRadius: BorderRadius.only(
+                            topRight: Radius.circular(22.8),
+                            bottomRight: Radius.circular(22.8),
+                          ),
+                        ),
+                        child: Center(
+                          child: state.isSearching
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                                  ),
+                                )
+                              : const Icon(Icons.search, color: Colors.white, size: 20),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+              // Autocomplete suggestions panel
+              if (state.suggestions.isNotEmpty)
+                Material(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                  clipBehavior: Clip.antiAlias,
+                  child: Container(
+                    margin: const EdgeInsets.only(bottom: 12),
+                    constraints: const BoxConstraints(maxHeight: 180),
+                    decoration: BoxDecoration(
+                      border: Border.all(color: const Color(0xFFE8E0F2)),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: ListView.separated(
+                      shrinkWrap: true,
+                      itemCount: state.suggestions.length,
+                      separatorBuilder: (_, __) => const Divider(height: 1),
+                      itemBuilder: (context, index) {
+                        final item = state.suggestions[index];
+                        return ListTile(
+                          dense: true,
+                          leading: const Icon(Icons.location_on_outlined, size: 16),
+                          title: Text(
+                            item.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          onTap: () {
+                            notifier.selectSuggestion(item);
+                            _searchController.text = item.name;
+                          },
+                        );
+                      },
                     ),
                   ),
                 ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              onTapOutside: (_) {
-                FocusManager.instance.primaryFocus!.unfocus();
-              },
-              controller: _searchController,
-              textInputAction: TextInputAction.search,
-              onChanged: _onSearchChanged,
-              onSubmitted: _searchLocations,
-              decoration: InputDecoration(
-                hintText: 'Search location (city, area, address)',
-                suffixIcon: IconButton(
-                  icon: state.isSearching
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.search),
-                  onPressed: state.isSearching
-                      ? null
-                      : () => _searchLocations(_searchController.text),
-                ),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  borderSide: const BorderSide(color: Color(0xFFE8E0F2)),
-                ),
-              ),
-            ),
-            const SizedBox(height: 10),
-            if (state.suggestions.isNotEmpty)
-              Container(
-                constraints: const BoxConstraints(maxHeight: 220),
-                decoration: BoxDecoration(
-                  border: Border.all(color: const Color(0xFFE8E0F2)),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: ListView.separated(
-                  shrinkWrap: true,
-                  itemCount: state.suggestions.length,
-                  separatorBuilder: (_, _) => const Divider(height: 1),
-                  itemBuilder: (context, index) {
-                    final item = state.suggestions[index];
-                    return Material(
-                      color: Colors.transparent,
-                      child: ListTile(
-                        dense: true,
-                        leading: const Icon(Icons.location_on_outlined, size: 18),
-                        title: Text(
-                          item.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        onTap: () {
-                          notifier.selectSuggestion(item);
-                          _searchController.text = item.name;
-                        },
-                      ),
-                    );
+              const SizedBox(height: 20),
+              // Update locations button
+              SizedBox(
+                height: 44,
+                child: ElevatedButton(
+                  onPressed: () async {
+                    try {
+                      final locationLabel = state.selectedLocation;
+                      final latVal = state.selectedLat?.toString() ?? '';
+                      final lngVal = state.selectedLng?.toString() ?? '';
+                      
+                      await ref.read(profileProvider.notifier).updateProfile({
+                        'lat': latVal,
+                        'lng': lngVal,
+                        'city': locationLabel,
+                        'address': locationLabel,
+                      });
+                      
+                      CustomSnackbar.show(
+                        'Success',
+                        'Location preferences updated',
+                        isError: false,
+                      );
+                    } catch (e) {
+                      CustomSnackbar.show(
+                        'Error',
+                        'Failed to update location: $e',
+                        isError: true,
+                      );
+                    }
                   },
-                ),
-              ),
-            const SizedBox(height: 14),
-            _infoRow(Icons.place_outlined, 'Selected', state.selectedLocation),
-            _infoRow(
-              Icons.map_outlined,
-              'Coordinates',
-              state.selectedLat == null
-                  ? '--'
-                  : '${state.selectedLat!.toStringAsFixed(5)}, ${state.selectedLng!.toStringAsFixed(5)}',
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'Match Distance: ${state.distanceKm.round()} km',
-              style: const TextStyle(fontWeight: FontWeight.w600),
-            ),
-            Slider(
-              value: state.distanceKm,
-              min: 5,
-              max: 200,
-              divisions: 39,
-              activeColor: const Color(0xFF220027),
-              onChanged: (v) => notifier.updateDistanceKm(v),
-            ),
-            Material(
-              color: Colors.transparent,
-              child: SwitchListTile(
-                value: state.showOnlyNearby,
-                onChanged: (v) => notifier.updateShowOnlyNearby(v),
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Show only nearby matches'),
-              ),
-            ),
-            const SizedBox(height: 10),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Location preferences updated')),
-                  );
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF220027),
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(22),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF3B0827), // Dark burgundy
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 28),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    elevation: 0,
+                  ),
+                  child: const Text(
+                    'Update Locations',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
-                child: const Text('Save Location'),
               ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _infoRow(IconData icon, String label, String value) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, size: 16, color: Colors.black54),
-          const SizedBox(width: 8),
-          Text('$label: ', style: const TextStyle(fontWeight: FontWeight.w600)),
-          Expanded(
-            child: Text(value, style: TextStyle(color: Colors.grey[800])),
+            ],
           ),
-        ],
       ),
+      )
     );
   }
 }

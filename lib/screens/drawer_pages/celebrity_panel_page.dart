@@ -1,13 +1,8 @@
-
-
-import 'dart:convert';
-
 import 'package:beatflirt/screens/drawer_pages/celebrity_panel_next_page.dart';
+import 'package:beatflirt/model/celebrity_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:http/http.dart' as http;
-
 import '../../membership_locked_card.dart';
 import 'upgrade_page.dart';
 import '../../Api_services/api_service.dart';
@@ -30,129 +25,6 @@ const List<String> kPreferenceOptions = [
   'Cuckolder',
   'Bull Stag',
 ];
-
-// ════════════════════════════════════════════════════════════════════
-// 2) DATA MODELS
-// ════════════════════════════════════════════════════════════════════
-
-class ChocolateFactoryUser {
-  final String id;
-  final String username;
-  final String age;
-  final String showAge;
-  final String stateOfResidence;
-  final String heightFeet;
-  final String heightInch;
-  final String showHeight;
-  final String weight;
-  final String showWeight;
-  final List<String> preferences;
-  final String showPreferences;
-  final String selfDescription;
-  final List<ChocolateFactoryImage> images;
-
-  const ChocolateFactoryUser({
-    required this.id,
-    required this.username,
-    required this.age,
-    required this.showAge,
-    required this.stateOfResidence,
-    required this.heightFeet,
-    required this.heightInch,
-    required this.showHeight,
-    required this.weight,
-    required this.showWeight,
-    required this.preferences,
-    required this.showPreferences,
-    required this.selfDescription,
-    required this.images,
-  });
-
-  String get profileImage => images.isNotEmpty ? images.first.profileImage : '';
-
-  String get displayHeight => "$heightFeet' $heightInch\"";
-
-  factory ChocolateFactoryUser.fromJson(Map<String, dynamic> j) {
-    return ChocolateFactoryUser(
-      id: '${j['id'] ?? ''}',
-      username: '${j['username'] ?? ''}',
-      age: '${j['age'] ?? ''}',
-      showAge: '${j['show_age'] ?? '0'}',
-      stateOfResidence: '${j['state_of_residence'] ?? ''}',
-      heightFeet: '${j['height_feet'] ?? ''}',
-      heightInch: '${j['height_inch'] ?? ''}',
-      showHeight: '${j['show_height'] ?? '0'}',
-      weight: '${j['weight'] ?? ''}',
-      showWeight: '${j['show_weight'] ?? '0'}',
-      preferences: (j['preferences'] as List<dynamic>?)
-              ?.map((e) => '$e')
-              .toList() ??
-          [],
-      showPreferences: '${j['show_preferences'] ?? '0'}',
-      selfDescription: '${j['self_description'] ?? ''}',
-      images: (j['image'] as List<dynamic>?)
-              ?.whereType<Map>()
-              .map(
-                (e) => ChocolateFactoryImage.fromJson(
-                  Map<String, dynamic>.from(e),
-                ),
-              )
-              .toList() ??
-          [],
-    );
-  }
-}
-
-class ChocolateFactoryImage {
-  final String profileImage;
-
-  const ChocolateFactoryImage({
-    required this.profileImage,
-  });
-
-  factory ChocolateFactoryImage.fromJson(Map<String, dynamic> j) {
-    return ChocolateFactoryImage(
-      profileImage: '${j['profile_image'] ?? ''}',
-    );
-  }
-}
-
-class CalendarSlot {
-  final String username;
-  final String calenderDate;
-  final String startTime12Format;
-  final String endTime12Format;
-
-  const CalendarSlot({
-    required this.username,
-    required this.calenderDate,
-    required this.startTime12Format,
-    required this.endTime12Format,
-  });
-
-  factory CalendarSlot.fromJson(Map<String, dynamic> j) {
-    return CalendarSlot(
-      username: '${j['username'] ?? ''}',
-      calenderDate: '${j['calender_date'] ?? ''}',
-      startTime12Format: '${j['start_time_12_formate'] ?? ''}',
-      endTime12Format: '${j['end_time_12_formate'] ?? ''}',
-    );
-  }
-}
-
-class TermsCondition {
-  final String description;
-
-  const TermsCondition({
-    required this.description,
-  });
-
-  factory TermsCondition.fromJson(Map<String, dynamic> j) {
-    return TermsCondition(
-      description: '${j['description'] ?? ''}',
-    );
-  }
-}
 
 // ════════════════════════════════════════════════════════════════════
 // 3) STATE
@@ -252,21 +124,6 @@ class PanelNotifier extends Notifier<PanelState> {
   Future<void> _loadToken() async {
     final prefs = await SharedPreferences.getInstance();
 
-    debugPrint('═══ CelebrityPanel — ALL SharedPreferences Keys ═══');
-
-    final allKeys = prefs.getKeys();
-
-    for (final key in allKeys) {
-      final val = prefs.get(key);
-      final valStr = val.toString();
-      final preview =
-          valStr.length > 40 ? '${valStr.substring(0, 40)}...' : valStr;
-
-      debugPrint('  KEY: "$key" → $preview');
-    }
-
-    debugPrint('════════════════════════════════════════════════════');
-
     _accessToken = prefs.getString('Access-Token') ??
         prefs.getString('access_token') ??
         prefs.getString('accessToken') ??
@@ -287,92 +144,12 @@ class PanelNotifier extends Notifier<PanelState> {
         prefs.getString('secret_key') ??
         prefs.getString('user_secret');
 
-    debugPrint('═══ CelebrityPanel ═══');
-    debugPrint('  Access-Token : ${_mask(_accessToken)}');
-    debugPrint('  Access-Sign  : ${_mask(_accessSign)}');
-    debugPrint('═══════════════════════');
-
     await fetchPanel();
-  }
-
-  String _mask(String? value) {
-    if (value == null || value.isEmpty) return 'NULL';
-
-    final end = value.length > 20 ? 20 : value.length;
-    return '${value.substring(0, end)}...';
-  }
-
-  Map<String, String> get _headers {
-    return {
-      'Content-Type': 'application/json; charset=UTF-8',
-      if (_accessToken != null && _accessToken!.isNotEmpty)
-        'Access-Token': _accessToken!,
-      if (_accessSign != null && _accessSign!.isNotEmpty)
-        'Access-Sign': _accessSign!,
-    };
-  }
-
-  Future<Map<String, dynamic>?> _post(
-    String path,
-    Map<String, dynamic> body,
-  ) async {
-    try {
-      final uri = Uri.parse('$kApiBase$path');
-
-      debugPrint('POST $uri headers=$_headers');
-
-      final response = await http.post(
-        uri,
-        headers: _headers,
-        body: jsonEncode(body),
-      );
-
-      debugPrint(
-        '  → ${response.statusCode} body=${response.body.length > 200 ? response.body.substring(0, 200) : response.body}',
-      );
-
-      if (response.statusCode == 200 && response.body.isNotEmpty) {
-        return jsonDecode(response.body) as Map<String, dynamic>;
-      }
-
-      return null;
-    } catch (e) {
-      debugPrint('  → ERROR $e');
-      return null;
-    }
-  }
-
-  Future<Map<String, dynamic>?> _get(String path) async {
-    try {
-      final uri = Uri.parse('$kApiBase$path');
-
-      debugPrint('GET $uri headers=$_headers');
-
-      final response = await http.get(
-        uri,
-        headers: _headers,
-      );
-
-      debugPrint(
-        '  → ${response.statusCode} body=${response.body.length > 200 ? response.body.substring(0, 200) : response.body}',
-      );
-
-      if (response.statusCode == 200 && response.body.isNotEmpty) {
-        return jsonDecode(response.body) as Map<String, dynamic>;
-      }
-
-      return null;
-    } catch (e) {
-      debugPrint('  → ERROR $e');
-      return null;
-    }
   }
 
   bool _isOk(Map<String, dynamic>? response) {
     if (response == null) return false;
-
     final status = response['status'];
-
     return status != null && status.toString() == '200';
   }
 
@@ -383,34 +160,29 @@ class PanelNotifier extends Notifier<PanelState> {
     );
 
     try {
+      final t = _accessToken ?? '';
+      final s = _accessSign ?? '';
+      final api = ApiService();
+
       final results = await Future.wait([
-        _post(
-          '/payperclick/get_chocolate_factory_data',
-          {
-            'user_type': 'me',
-          },
-        ),
-        _post(
-          '/payperclick/get_all_chocolate_factory_data',
-          {
-            'age_minvalue': state.ageMin,
-            'age_maxvalue': state.ageMax,
-            'height_minvalue': state.heightMin,
-            'height_maxvalue': state.heightMax,
-            'weight_minvalue': state.weightMin,
-            'weight_maxvalue': state.weightMax,
-            'preferencesArray': state.selectedPreferences,
-          },
+        api.getChocolateFactoryData(token: t, sign: s),
+        api.getAllChocolateFactoryData(
+          token: t,
+          sign: s,
+          ageMin: state.ageMin,
+          ageMax: state.ageMax,
+          heightMin: state.heightMin,
+          heightMax: state.heightMax,
+          weightMin: state.weightMin,
+          weightMax: state.weightMax,
+          preferences: state.selectedPreferences,
         ),
       ]);
 
       ChocolateFactoryUser? myProfile;
-
       final me = results[0];
-
       if (_isOk(me)) {
-        final data = me!['data'];
-
+        final data = me['data'];
         if (data is List && data.isNotEmpty && data.first is Map) {
           myProfile = ChocolateFactoryUser.fromJson(
             Map<String, dynamic>.from(data.first as Map),
@@ -419,12 +191,9 @@ class PanelNotifier extends Notifier<PanelState> {
       }
 
       List<ChocolateFactoryUser> allUsers = [];
-
       final all = results[1];
-
       if (_isOk(all)) {
-        final data = all!['data'];
-
+        final data = all['data'];
         if (data is List) {
           allUsers = data
               .whereType<Map>()
@@ -437,17 +206,12 @@ class PanelNotifier extends Notifier<PanelState> {
         }
       }
 
-      debugPrint('  myProfile: ${myProfile?.username ?? "null"}');
-      debugPrint('  allUsers count: ${allUsers.length}');
-
       state = state.copyWith(
         isLoading: false,
         myProfile: myProfile,
         allUsers: allUsers,
       );
     } catch (e) {
-      debugPrint('  fetchPanel ERROR: $e');
-
       state = state.copyWith(
         isLoading: false,
         error: e.toString(),
@@ -482,13 +246,11 @@ class PanelNotifier extends Notifier<PanelState> {
 
   void togglePreference(String pref) {
     final list = [...state.selectedPreferences];
-
     if (list.contains(pref)) {
       list.remove(pref);
     } else {
       list.add(pref);
     }
-
     state = state.copyWith(
       selectedPreferences: list,
     );
@@ -501,16 +263,17 @@ class PanelNotifier extends Notifier<PanelState> {
   }
 
   Future<List<CalendarSlot>> fetchCalendar(String payPerId) async {
-    final response = await _post(
-      '/payperclick/get_user_calender_details',
-      {
-        'pay_per_id': payPerId,
-      },
+    final t = _accessToken ?? '';
+    final s = _accessSign ?? '';
+    final api = ApiService();
+    final response = await api.getUserCalendarDetails(
+      token: t,
+      sign: s,
+      payPerId: payPerId,
     );
 
     if (_isOk(response)) {
-      final data = response!['data'];
-
+      final data = response['data'];
       if (data is List) {
         return data
             .whereType<Map>()
@@ -522,33 +285,39 @@ class PanelNotifier extends Notifier<PanelState> {
             .toList();
       }
     }
-
     return [];
   }
 
   Future<TermsCondition?> fetchTerms() async {
-    final response = await _get('/auth/pay_per_click_terms_condition');
+    final t = _accessToken ?? '';
+    final s = _accessSign ?? '';
+    final api = ApiService();
+    final response = await api.payPerClickTermsCondition(token: t, sign: s);
 
     if (_isOk(response)) {
-      final data = response!['data'];
-
+      final data = response['data'];
       if (data is List && data.isNotEmpty && data.first is Map) {
         return TermsCondition.fromJson(
           Map<String, dynamic>.from(data.first as Map),
         );
       }
     }
-
     return null;
   }
 
   Future<bool> checkPost() async {
-    final response = await _get('/payperclick/check_chocolate_factory_post');
+    final t = _accessToken ?? '';
+    final s = _accessSign ?? '';
+    final api = ApiService();
+    final response = await api.checkChocolateFactoryPost(token: t, sign: s);
     return _isOk(response);
   }
 
   Future<bool> checkPopup() async {
-    final response = await _get('/payperclick/check_chocolate_factory_popup');
+    final t = _accessToken ?? '';
+    final s = _accessSign ?? '';
+    final api = ApiService();
+    final response = await api.checkChocolateFactoryPopup(token: t, sign: s);
     return _isOk(response);
   }
 }

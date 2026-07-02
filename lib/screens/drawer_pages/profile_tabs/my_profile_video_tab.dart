@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:io';
-
 import 'package:beatflirt/core/services/auth_services.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,334 +7,97 @@ import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player/video_player.dart';
+import '../../../core/utils/custom_snackbar.dart';
 import 'package:beatflirt/core/utils/video_thumbnail_utils.dart';
-import 'package:get/get.dart';
+import 'package:beatflirt/model/my_profile_model.dart';
+import 'package:beatflirt/Api_services/api_service.dart';
 
 // --- API CONFIG ---
 class _VideoApi {
-  static const String _base = 'https://app.beatflirtevent.com/App/user';
-  static const String approvedUrl = '$_base/signle_user_profile_approve_video';
-  static const String pendingUrl = '$_base/signle_user_profile_pending_video';
-
-  static const String uploadUrl =
-      'https://app.beatflirtevent.com/App/upload/video_upload';
-  static const String deleteUrl =
-      'https://app.beatflirtevent.com/App/user/delete_profile_video';
+  static const String uploadUrl = 'https://app.beatflirtevent.com/App/upload/video_upload';
 
   static Future<void> deleteVideo({
     required String token,
     required String mediaId,
   }) async {
-    final response = await http.post(
-      Uri.parse(deleteUrl),
-      headers: {
-        'Authorization': 'Bearer $token',
-        'Accept': 'application/json',
-        'access-token': token,
-        'Content-Type': 'application/json',
-      },
-      body: jsonEncode({'video_id': mediaId}),
-    );
-
-    if (response.statusCode != 200) {
-      throw Exception('Delete failed: ${response.statusCode}');
-    }
+    await ApiService().deleteProfileVideo(token: token, videoId: mediaId);
   }
 
-  /// Uploads a video file via multipart/form-data to `/upload/video_upload`,
-  /// and then links it to the profile using JSON post to `/user/upload_profile_video`.
   static Future<String> uploadVideo({
     required String token,
     required String filePath,
   }) async {
     final request = http.MultipartRequest('POST', Uri.parse(uploadUrl));
     request.headers['Authorization'] = 'Bearer $token';
-    request.headers['Accept'] = 'application/json';
     request.headers['access-token'] = token;
-    request.files.add(
-      await http.MultipartFile.fromPath('video', filePath),
-    );
+    request.files.add(await http.MultipartFile.fromPath('video', filePath));
 
     final streamed = await request.send();
     final response = await http.Response.fromStream(streamed);
-
-    // ---- DEBUG ----
-    debugPrint('[VideoApi] POST $uploadUrl');
-    debugPrint('[VideoApi] upload status=${response.statusCode}');
-    debugPrint('[VideoApi] upload body=${response.body}');
-    // ---------------
 
     if (response.statusCode != 200) {
       throw Exception('Upload failed: HTTP ${response.statusCode}');
     }
 
-    final body = response.body.trim();
-    final decoded = jsonDecode(body);
+    final decoded = jsonDecode(response.body);
     if (decoded is! Map) {
       throw Exception('Upload failed: unexpected response');
     }
 
     final status = (decoded['status'] ?? '').toString();
     if (status != '200') {
-      throw Exception(
-        'Upload failed: ${decoded['message'] ?? 'status $status'}',
-      );
+      throw Exception('Upload failed: ${decoded['message'] ?? 'status $status'}');
     }
 
     final data = decoded['data'];
     if (data is Map) {
       final fileName = data['file_name']?.toString();
       if (fileName != null && fileName.isNotEmpty) {
-        // Link to profile
-        final linkUrl = 'https://app.beatflirtevent.com/App/user/upload_profile_video';
-        debugPrint('[VideoApi] Linking video to profile: $fileName');
-        final linkRes = await http.post(
-          Uri.parse(linkUrl),
-          headers: {
-            'Authorization': 'Bearer $token',
-            'Accept': 'application/json',
-            'access-token': token,
-            'Content-Type': 'application/json',
-          },
-          body: jsonEncode({'video': fileName}),
-        );
-        debugPrint('[VideoApi] Link response: ${linkRes.body}');
-        if (linkRes.statusCode == 200) {
-          final linkDecoded = jsonDecode(linkRes.body);
-          if (linkDecoded['status'] == '200') {
-            final linkData = linkDecoded['data'];
-            if (linkData is Map) {
-              String fullPath = (linkData['full_path'] ?? linkData['profile_video'] ?? '').toString();
-              if (fullPath.isNotEmpty) {
-                if (fullPath.contains('public_html/app.beatflirtevent.com/')) {
-                  fullPath = fullPath.replaceFirst(
-                    '/home/beatflirtevent/public_html/app.beatflirtevent.com/',
-                    'https://app.beatflirtevent.com/',
-                  );
-                }
-                return fullPath;
+        final linkRes = await ApiService().uploadProfileVideo(token: token, imageName: fileName);
+        if (linkRes['status'] == '200') {
+          final linkData = linkRes['data'];
+          if (linkData is Map) {
+            String fullPath = (linkData['full_path'] ?? linkData['profile_video'] ?? '').toString();
+            if (fullPath.isNotEmpty) {
+              if (fullPath.contains('public_html/app.beatflirtevent.com/')) {
+                fullPath = fullPath.replaceFirst(
+                  '/home/beatflirtevent/public_html/app.beatflirtevent.com/',
+                  'https://app.beatflirtevent.com/',
+                );
               }
+              return fullPath;
             }
-            return 'https://app.beatflirtevent.com/assets/images/$fileName';
           }
+          return 'https://app.beatflirtevent.com/assets/images/$fileName';
         }
       }
     }
     return '';
   }
 
-  /// Fetches a video list from [url]. Returns parsed [VideoItem]s.
-  ///
-  /// Handles the two documented response shapes:
-  ///   - {"status":"200","data":[ {id, profile_video, status}, ... ]}
-  ///   - {"status":"404","data":""}  (empty)
-  ///
-  /// [approved] decides which list these items belong to, since the endpoint
-  /// itself determines approval state.
   static Future<List<VideoItem>> fetchVideos({
-    required String url,
     required String token,
     required bool approved,
   }) async {
-    final response = await http.get(
-      Uri.parse(url),
-      headers: {
-        'Authorization': 'Bearer $token',
-        'Accept': 'application/json',
-        'access-token': token,
-      },
-    );
+    final api = ApiService();
+    final res = approved
+        ? await api.getMyApprovedVideos(token: token)
+        : await api.getPendingVideos(token: token);
 
-    // ---- DEBUG: see exactly what the server returns ----
-    debugPrint('[VideoApi] GET $url');
-    debugPrint('[VideoApi] status=${response.statusCode}');
-    debugPrint('[VideoApi] body=${response.body}');
-    // ----------------------------------------------------
+    final status = (res['status'] ?? '').toString();
+    if (status != '200') return [];
 
-    if (response.statusCode != 200) {
-      throw Exception('Request failed: ${response.statusCode}');
-    }
+    final data = res['data'];
+    if (data is! List) return [];
 
-    final body = response.body.trim();
-    if (body.isEmpty) return [];
-
-    final decoded = jsonDecode(body);
-    if (decoded is! Map) return [];
-
-    final status = (decoded['status'] ?? '').toString();
-    if (status != '200') return []; // 404 / empty etc.
-
-    final data = decoded['data'];
-    if (data is! List) return []; // empty data comes back as "" (a String)
-
-    final items = data
+    return data
         .whereType<Map>()
-        .map(
-          (e) => VideoItem.fromApi(
-            Map<String, dynamic>.from(e),
-            approved: approved,
-          ),
-        )
+        .map((e) => VideoItem.fromApi(Map<String, dynamic>.from(e), approved: approved))
         .where((item) => item.videoPath != null && item.videoPath!.isNotEmpty)
         .toList();
-
-    debugPrint('[VideoApi] parsed ${items.length} item(s) from $url');
-    return items;
   }
 }
 
-// --- MODEL ---
-class VideoItem {
-  const VideoItem({
-    required this.mediaId,
-    required this.thumbnailPath,
-    required this.approved,
-    this.videoPath,
-    this.isLocalVideo = false,
-  });
-
-  final String mediaId;
-  final String thumbnailPath;
-  final bool approved;
-  final String? videoPath;
-  final bool isLocalVideo;
-
-  Map<String, dynamic> toJson() {
-    return {
-      'mediaId': mediaId,
-      'thumbnailPath': thumbnailPath,
-      'approved': approved,
-      'videoPath': videoPath,
-      'isLocalVideo': isLocalVideo,
-    };
-  }
-
-  factory VideoItem.fromJson(Map<String, dynamic> json) {
-    String? path = json['videoPath']?.toString();
-    if (path != null && path.contains('public_html/app.beatflirtevent.com/')) {
-      path = path.replaceFirst(
-        '/home/beatflirtevent/public_html/app.beatflirtevent.com/',
-        'https://app.beatflirtevent.com/',
-      );
-    }
-    if (path != null && !path.startsWith('http') && !path.startsWith('/') && path.isNotEmpty) {
-      if (path.startsWith('assets/images/')) {
-        path = 'https://app.beatflirtevent.com/$path';
-      } else {
-        path = 'https://app.beatflirtevent.com/assets/images/$path';
-      }
-    } else if (path != null && path.startsWith('/assets/images/')) {
-      path = 'https://app.beatflirtevent.com$path';
-    }
-    if (path != null &&
-        (path.endsWith('/assets/images/') || path.endsWith('/assets/images') || path.isEmpty)) {
-      path = null;
-    }
-    return VideoItem(
-      mediaId: (json['mediaId'] ?? '').toString(),
-      thumbnailPath:
-          (json['thumbnailPath'] ?? 'assets/images/notification-image4.jpg')
-              .toString(),
-      approved: json['approved'] == true,
-      videoPath: path,
-      isLocalVideo: path != null && path.startsWith('/') && !path.startsWith('http'),
-    );
-  }
-
-  /// Maps the new API shape:
-  /// {
-  ///   "id": "1",
-  ///   "profile_video": "https://.../video.mp4",
-  ///   "status": "0"   // "0" = pending, "1" = approved
-  /// }
-  ///
-  /// [approved] is supplied by the calling endpoint (approved vs pending),
-  /// but we also fall back to the per-item `status` field if present.
-  factory VideoItem.fromApi(
-    Map<String, dynamic> json, {
-    required bool approved,
-  }) {
-    String path = (json['profile_video'] ?? json['video_path'] ?? json['video'] ?? '').toString().trim();
-    if (path.contains('public_html/app.beatflirtevent.com/')) {
-      path = path.replaceFirst(
-        '/home/beatflirtevent/public_html/app.beatflirtevent.com/',
-        'https://app.beatflirtevent.com/',
-      );
-    }
-
-    if (!path.startsWith('http') && !path.startsWith('/') && path.isNotEmpty) {
-      if (path.startsWith('assets/images/')) {
-        path = 'https://app.beatflirtevent.com/$path';
-      } else {
-        path = 'https://app.beatflirtevent.com/assets/images/$path';
-      }
-    } else if (path.startsWith('/assets/images/')) {
-      path = 'https://app.beatflirtevent.com$path';
-    }
-
-    if (path.endsWith('/assets/images/') || path.endsWith('/assets/images') || path.isEmpty) {
-      path = '';
-    }
-    final statusStr = (json['status'] ?? '').toString();
-
-    // Prefer the endpoint's intent, but honor an explicit status when given.
-    bool isApproved = approved;
-    if (statusStr == '1') {
-      isApproved = true;
-    } else if (statusStr == '0') {
-      isApproved = false;
-    }
-
-    return VideoItem(
-      mediaId: (json['id'] ?? '').toString(),
-      // No separate thumbnail from the API; we generate one from the video.
-      thumbnailPath: 'assets/images/notification-image4.jpg',
-      approved: isApproved,
-      videoPath: path.isEmpty ? null : path,
-      isLocalVideo: path.startsWith('/') && !path.startsWith('http'),
-    );
-  }
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is VideoItem &&
-          runtimeType == other.runtimeType &&
-          mediaId == other.mediaId &&
-          videoPath == other.videoPath;
-
-  @override
-  int get hashCode => mediaId.hashCode ^ videoPath.hashCode;
-}
-
-// --- STATE ---
-class VideoTabState {
-  final bool showApproved;
-  final bool isLoading;
-  final List<VideoItem> pendingVideos;
-  final List<VideoItem> approvedVideos;
-
-  const VideoTabState({
-    this.showApproved = false,
-    this.isLoading = true,
-    this.pendingVideos = const [],
-    this.approvedVideos = const [],
-  });
-
-  VideoTabState copyWith({
-    bool? showApproved,
-    bool? isLoading,
-    List<VideoItem>? pendingVideos,
-    List<VideoItem>? approvedVideos,
-  }) {
-    return VideoTabState(
-      showApproved: showApproved ?? this.showApproved,
-      isLoading: isLoading ?? this.isLoading,
-      pendingVideos: pendingVideos ?? this.pendingVideos,
-      approvedVideos: approvedVideos ?? this.approvedVideos,
-    );
-  }
-}
 
 // --- NOTIFIER ---
 class VideoTabNotifier extends Notifier<VideoTabState> {
@@ -362,12 +124,10 @@ class VideoTabNotifier extends Notifier<VideoTabState> {
       // Fetch both lists in parallel from the two new endpoints.
       final results = await Future.wait([
         _VideoApi.fetchVideos(
-          url: _VideoApi.approvedUrl,
           token: token,
           approved: true,
         ),
         _VideoApi.fetchVideos(
-          url: _VideoApi.pendingUrl,
           token: token,
           approved: false,
         ),
@@ -924,27 +684,17 @@ class _MyProfileVideoTabState extends ConsumerState<MyProfileVideoTab> {
       await ref.read(videoTabProvider.notifier).addVideo(picked);
 
       if (!mounted) return;
-      Get.snackbar(
+      CustomSnackbar.show(
         'Success',
         'Video added to pending approval',
-        snackPosition: SnackPosition.TOP,
-        backgroundColor: Colors.transparent,
-        colorText: Colors.black,
-        borderRadius: 12,
-        margin: const EdgeInsets.all(16),
-        duration: const Duration(seconds: 2),
+        isError: false,
       );
     } catch (_) {
       if (!mounted) return;
-      Get.snackbar(
+      CustomSnackbar.show(
         'Error',
         'Unable to upload video. Please check your connection and try again.',
-        snackPosition: SnackPosition.TOP,
-        backgroundColor: Colors.transparent,
-        colorText: Colors.black,
-        borderRadius: 12,
-        margin: const EdgeInsets.all(16),
-        duration: const Duration(seconds: 2),
+        isError: true,
       );
     }
   }
@@ -976,15 +726,10 @@ class _MyProfileVideoTabState extends ConsumerState<MyProfileVideoTab> {
 
   void _openVideoPlayer(VideoItem item) {
     if (item.videoPath == null || item.videoPath!.isEmpty) {
-      Get.snackbar(
+      CustomSnackbar.show(
         'Error',
         'Playable video not available for this item.',
-        snackPosition: SnackPosition.TOP,
-        backgroundColor: Colors.transparent,
-        colorText: Colors.black,
-        borderRadius: 12,
-        margin: const EdgeInsets.all(16),
-        duration: const Duration(seconds: 2),
+        isError: true,
       );
       return;
     }
@@ -1047,13 +792,11 @@ class _VideoPlayerPageState extends State<_VideoPlayerPage> {
             : e.toString();
         _isInitializing = false;
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Video player initialization failed. Please restart the app fully and try again.',
-          ),
-        ),
-      );
+      CustomSnackbar.show(
+          'Notification',
+          'Video player initialization failed. Please restart the app fully and try again.',
+          isError: true,
+        );
     }
   }
 

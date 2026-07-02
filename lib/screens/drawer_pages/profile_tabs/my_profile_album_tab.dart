@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 // Native Imports from BeatFlirt project structure
 import 'package:beatflirt/core/services/token_services.dart';
+import '../../../core/utils/custom_snackbar.dart';
 
 // ==========================================
 // 1. DATA MODELS
@@ -1878,8 +1879,10 @@ class MyProfileAlbumTab extends ConsumerWidget {
   }
 
   void _showSnackBar(BuildContext context, String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), duration: const Duration(seconds: 3)),
+    CustomSnackbar.show(
+      'Notification',
+      message,
+      isError: message.toLowerCase().contains('failed') || message.toLowerCase().contains('error'),
     );
   }
 }

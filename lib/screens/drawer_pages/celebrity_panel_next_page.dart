@@ -1,149 +1,12 @@
-
-
-import 'dart:convert';
+import '../../core/utils/custom_snackbar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:http/http.dart' as http;
+import 'package:beatflirt/Api_services/api_service.dart';
+import 'package:beatflirt/model/celebrity_model.dart';
 
 const String _kApiBase = 'https://app.beatflirtevent.com/App';
 const String _kAssetBase = 'https://app.beatflirtevent.com/assets/';
-
-// ════════════════════════════════════════════════════════════════════
-// MODELS
-// ════════════════════════════════════════════════════════════════════
-
-class _Img {
-  final String profileImage;
-  const _Img({required this.profileImage});
-  factory _Img.fromJson(Map<String, dynamic> j) =>
-      _Img(profileImage: '${j['profile_image'] ?? ''}');
-}
-
-class _ApprovedMedia {
-  final String id;
-  final String image;
-  final String lockImage;
-  final String video;
-  final String lockVideo;
-  final String userId;
-  final String title;
-  final String price;
-  const _ApprovedMedia({
-    this.id = '',
-    this.image = '',
-    this.lockImage = '0',
-    this.video = '',
-    this.lockVideo = '0',
-    this.userId = '',
-    this.title = '',
-    this.price = '',
-  });
-  factory _ApprovedMedia.fromJson(Map<String, dynamic> j) => _ApprovedMedia(
-    id: '${j['id'] ?? ''}',
-    image: '${j['image'] ?? ''}',
-    lockImage: '${j['lock_image'] ?? '0'}',
-    video: '${j['video'] ?? ''}',
-    lockVideo: '${j['lock_video'] ?? '0'}',
-    userId: '${j['user_id'] ?? ''}',
-    title: '${j['title'] ?? ''}',
-    price: '${j['price'] ?? ''}',
-  );
-}
-
-class _User {
-  final String id,
-      username,
-      age,
-      showAge,
-      stateOfResidence,
-      heightFeet,
-      heightInch,
-      showHeight,
-      weight,
-      showWeight,
-      showPreferences,
-      selfDescription;
-  final List<String> preferences;
-  final List<_Img> images;
-
-  const _User({
-    required this.id,
-    required this.username,
-    this.age = '',
-    this.showAge = '0',
-    this.stateOfResidence = '',
-    this.heightFeet = '',
-    this.heightInch = '',
-    this.showHeight = '0',
-    this.weight = '',
-    this.showWeight = '0',
-    this.preferences = const [],
-    this.showPreferences = '0',
-    this.selfDescription = '',
-    this.images = const [],
-  });
-
-  String get profileImage => images.isNotEmpty ? images.first.profileImage : '';
-  String get displayHeight => "${heightFeet}' ${heightInch}\"";
-
-  factory _User.fromJson(Map<String, dynamic> j) => _User(
-    id: '${j['id'] ?? ''}',
-    username: '${j['username'] ?? ''}',
-    age: '${j['age'] ?? ''}',
-    showAge: '${j['show_age'] ?? '0'}',
-    stateOfResidence: '${j['state_of_residence'] ?? ''}',
-    heightFeet: '${j['height_feet'] ?? ''}',
-    heightInch: '${j['height_inch'] ?? ''}',
-    showHeight: '${j['show_height'] ?? '0'}',
-    weight: '${j['weight'] ?? ''}',
-    showWeight: '${j['show_weight'] ?? '0'}',
-    preferences:
-        (j['preferences'] as List<dynamic>?)?.map((e) => '$e').toList() ?? [],
-    showPreferences: '${j['show_preferences'] ?? '0'}',
-    selfDescription: '${j['self_description'] ?? ''}',
-    images:
-        (j['image'] as List<dynamic>?)?.map((e) => _Img.fromJson(e)).toList() ??
-        [],
-  );
-}
-
-class _CalSlot {
-  final String calenderDate, startTime, endTime;
-  const _CalSlot({
-    required this.calenderDate,
-    required this.startTime,
-    required this.endTime,
-  });
-  factory _CalSlot.fromJson(Map<String, dynamic> j) => _CalSlot(
-    calenderDate: '${j['calender_date'] ?? ''}',
-    startTime: '${j['start_time_12_formate'] ?? ''}',
-    endTime: '${j['end_time_12_formate'] ?? ''}',
-  );
-}
-
-class _Review {
-  final String username, message, starCount;
-  final String profileImage;
-  const _Review({
-    required this.username,
-    required this.message,
-    required this.starCount,
-    this.profileImage = '',
-  });
-  factory _Review.fromJson(Map<String, dynamic> j) => _Review(
-    username: '${j['username'] ?? ''}',
-    message: '${j['message'] ?? ''}',
-    starCount: '${j['star_count'] ?? '0'}',
-    profileImage: (j['image'] is List && (j['image'] as List).isNotEmpty)
-        ? '${j['image'][0]['profile_image'] ?? ''}'
-        : '',
-  );
-}
-
-// ════════════════════════════════════════════════════════════════════
-// PAGE
-// ════════════════════════════════════════════════════════════════════
 
 class CelebrityProfileDetailPage extends ConsumerStatefulWidget {
   final String userId;
@@ -172,12 +35,12 @@ class _CelebrityProfileDetailPageState
   static const _gold = Color(0xFFF4BA4A);
   static const _surface = Color(0xFF1C1C3A);
 
-  _User? _user;
+  ChocolateFactoryUser? _user;
   bool _loading = true;
-  List<_CalSlot> _calSlots = [];
-  List<_ApprovedMedia> _photos = [];
-  List<_ApprovedMedia> _videos = [];
-  List<_Review> _reviews = [];
+  List<CalendarSlot> _calSlots = [];
+  List<ApprovedMedia> _photos = [];
+  List<ApprovedMedia> _videos = [];
+  List<CelebrityReview> _reviews = [];
   String _activeTab = 'photos'; // photos | videos
 
   @override
@@ -186,106 +49,89 @@ class _CelebrityProfileDetailPageState
     _loadAll();
   }
 
-  // ── Auth headers ──────────────────────────────────────────────
-  Future<Map<String, String>> _h() async {
+  bool _ok(Map<String, dynamic>? r) => r != null && '${r['status']}' == '200';
+
+  // ── Load all data in parallel (matches web ngOnInit) ──────────
+  Future<void> _loadAll() async {
     final p = await SharedPreferences.getInstance();
     final t =
         p.getString('Access-Token') ??
         p.getString('access_token') ??
         p.getString('accessToken') ??
         p.getString('token') ??
-        p.getString('auth_token');
+        p.getString('auth_token') ?? '';
     final s =
         p.getString('Access-Sign') ??
         p.getString('access_sign') ??
         p.getString('accessSign') ??
-        p.getString('sign');
-    return {
-      'Content-Type': 'application/json; charset=UTF-8',
-      if (t != null) 'Access-Token': t,
-      if (s != null) 'Access-Sign': s,
-    };
-  }
-
-  bool _ok(Map<String, dynamic>? r) => r != null && '${r['status']}' == '200';
-
-  Future<Map<String, dynamic>?> _post(
-    Map<String, String> h,
-    String path,
-    Map<String, dynamic> body,
-  ) async {
-    try {
-      final uri = Uri.parse('$_kApiBase$path');
-      final r = await http.post(uri, headers: h, body: jsonEncode(body));
-      debugPrint('  POST $path → ${r.statusCode}');
-      if (r.statusCode == 200 && r.body.isNotEmpty) {
-        return jsonDecode(r.body) as Map<String, dynamic>;
-      }
-    } catch (e) {
-      debugPrint('  POST $path ERROR: $e');
-    }
-    return null;
-  }
-
-  // ── Load all data in parallel (matches web ngOnInit) ──────────
-  Future<void> _loadAll() async {
-    final h = await _h();
+        p.getString('sign') ?? '';
     final id = widget.userId;
 
+    final api = ApiService();
     final results = await Future.wait([
-      _post(h, '/payperclick/get_single_chocolate_factory', {'id': id}),
-      _post(h, '/payperclick/get_user_calender_details', {'pay_per_id': id}),
-      _post(h, '/payperclick/pay_per_user_approve_image', {'pay_per_id': id}),
-      _post(h, '/payperclick/pay_per_user_approve_video', {'pay_per_id': id}),
-      _post(h, '/payperclick/get_all_review', {'pay_per_id': id}),
+      api.getSingleChocolateFactoryDetail(token: t, sign: s, id: id),
+      api.getUserCalendarDetails(token: t, sign: s, payPerId: id),
+      api.payPerUserApproveImage(token: t, sign: s, payPerId: id),
+      api.payPerUserApproveVideo(token: t, sign: s, payPerId: id),
+      api.getAllReview(token: t, sign: s, payPerId: id),
     ]);
 
     // 1) Profile
     final profile = results[0];
     if (_ok(profile)) {
-      final d = profile!['data'];
+      final d = profile['data'];
       if (d is List && d.isNotEmpty)
-        _user = _User.fromJson(d[0]);
+        _user = ChocolateFactoryUser.fromJson(d[0]);
       else if (d is Map)
-        _user = _User.fromJson(d[0]);
+        _user = ChocolateFactoryUser.fromJson(d[0]);
     }
-    _user ??= _User(
+    _user ??= ChocolateFactoryUser(
       id: widget.userId,
       username: widget.username,
+      age: '',
+      showAge: '0',
       stateOfResidence: widget.userState ?? '',
+      heightFeet: '',
+      heightInch: '',
+      showHeight: '0',
+      weight: '',
+      showWeight: '0',
+      preferences: const [],
+      showPreferences: '0',
+      selfDescription: '',
       images: widget.profileImageUrl != null
-          ? [_Img(profileImage: widget.profileImageUrl!)]
+          ? [ChocolateFactoryImage(profileImage: widget.profileImageUrl!)]
           : [],
     );
 
     // 2) Calendar
     final cal = results[1];
     if (_ok(cal)) {
-      final d = cal!['data'];
-      if (d is List) _calSlots = d.map((e) => _CalSlot.fromJson(e)).toList();
+      final d = cal['data'];
+      if (d is List) _calSlots = d.map((e) => CalendarSlot.fromJson(e)).toList();
     }
 
     // 3) Photos
     final photos = results[2];
     if (_ok(photos)) {
-      final d = photos!['data'];
+      final d = photos['data'];
       if (d is List)
-        _photos = d.map((e) => _ApprovedMedia.fromJson(e)).toList();
+        _photos = d.map((e) => ApprovedMedia.fromJson(e)).toList();
     }
 
     // 4) Videos
     final vids = results[3];
     if (_ok(vids)) {
-      final d = vids!['data'];
+      final d = vids['data'];
       if (d is List)
-        _videos = d.map((e) => _ApprovedMedia.fromJson(e)).toList();
+        _videos = d.map((e) => ApprovedMedia.fromJson(e)).toList();
     }
 
     // 5) Reviews
     final revs = results[4];
     if (_ok(revs)) {
-      final d = revs!['data'];
-      if (d is List) _reviews = d.map((e) => _Review.fromJson(e)).toList();
+      final d = revs['data'];
+      if (d is List) _reviews = d.map((e) => CelebrityReview.fromJson(e)).toList();
     }
 
     if (mounted) setState(() => _loading = false);
@@ -295,48 +141,59 @@ class _CelebrityProfileDetailPageState
   // Web: POST /payperclick/save_review {pay_per_id, star_count, message}
   Future<void> _submitReview(int starCount, String message) async {
     if (starCount == 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please select a rating'),
-          backgroundColor: Colors.red,
-        ),
-      );
+      CustomSnackbar.show(
+          'Notification',
+          'Please select a rating',
+          isError: true,
+        );
       return;
     }
     if (message.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please enter a review'),
-          backgroundColor: Colors.red,
-        ),
-      );
+      CustomSnackbar.show(
+          'Notification',
+          'Please enter a review',
+          isError: true,
+        );
       return;
     }
 
-    final h = await _h();
-    final r = await _post(h, '/payperclick/save_review', {
-      'pay_per_id': widget.userId,
-      'star_count': '$starCount',
-      'message': message.trim(),
-    });
+    final p = await SharedPreferences.getInstance();
+    final t =
+        p.getString('Access-Token') ??
+        p.getString('access_token') ??
+        p.getString('accessToken') ??
+        p.getString('token') ??
+        p.getString('auth_token') ?? '';
+    final s =
+        p.getString('Access-Sign') ??
+        p.getString('access_sign') ??
+        p.getString('accessSign') ??
+        p.getString('sign') ?? '';
+
+    final api = ApiService();
+    final r = await api.saveReview(
+      token: t,
+      sign: s,
+      payPerId: widget.userId,
+      starCount: starCount,
+      message: message.trim(),
+    );
 
     if (_ok(r)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(r?['message'] ?? 'Review submitted!'),
-          backgroundColor: Colors.green,
-        ),
-      );
+      CustomSnackbar.show(
+          'Notification',
+          r['message'] ?? 'Review submitted!',
+          isError: false,
+        );
       // Reload reviews
       setState(() => _loading = true);
       _loadAll();
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Failed to submit review'),
-          backgroundColor: Colors.red,
-        ),
-      );
+      CustomSnackbar.show(
+          'Notification',
+          'Failed to submit review',
+          isError: true,
+        );
     }
   }
 

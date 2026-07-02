@@ -1,18 +1,15 @@
-
-
+import '../../core/utils/custom_snackbar.dart';
 import 'dart:async';
 import 'dart:convert';
-
 import 'package:beatflirt/single_user_profile_screen.dart';
+import 'package:beatflirt/Api_services/api_service.dart';
+import 'package:beatflirt/model/viewed_me_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:geocoding/geocoding.dart';
-import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player/video_player.dart';
 import 'upgrade_page.dart';
-
-
 
 const String _webBase = 'https://beatflirtevent.com/';
 const String _apiBase = 'https://app.beatflirtevent.com/App';
@@ -35,265 +32,6 @@ String _btoa(String value) => base64Encode(utf8.encode(value));
 
 bool _okStatus(dynamic status) => status?.toString() == '200';
 
-String _string(dynamic value, [String fallback = '']) {
-  if (value == null) return fallback;
-  final s = value.toString();
-  return s.isEmpty ? fallback : s;
-}
-
-int _int(dynamic value, [int fallback = 0]) {
-  if (value == null) return fallback;
-  if (value is int) return value;
-  return int.tryParse(value.toString()) ?? fallback;
-}
-
-class BeatViewedMeApiException implements Exception {
-  BeatViewedMeApiException(this.message);
-  final String message;
-
-  @override
-  String toString() => message;
-}
-
-class BeatViewedMeApi {
-  BeatViewedMeApi({
-    required this.accessToken,
-    required this.accessSign,
-    http.Client? client,
-    this.baseUrl = _apiBase,
-  }) : _client = client ?? http.Client();
-
-  final String accessToken;
-  final String accessSign;
-  final String baseUrl;
-  final http.Client _client;
-
-  Map<String, String> get _headers {
-    final h = <String, String>{
-      'Content-Type': 'application/json; charset=UTF-8',
-      'Accept': 'application/json',
-    };
-    if (accessToken.isNotEmpty) {
-      h['Access-Token'] = accessToken;
-      h['access-token'] = accessToken;
-      h['Authorization'] = 'Bearer $accessToken';
-    }
-    if (accessSign.isNotEmpty) {
-      h['Access-Sign'] = accessSign;
-    }
-    return h;
-  }
-
-  Future<Map<String, dynamic>> _get(String path) async {
-    final response = await _client.get(Uri.parse('$baseUrl$path'), headers: _headers);
-    return _decode(response);
-  }
-
-  Future<Map<String, dynamic>> _post(String path, [Map<String, dynamic>? body]) async {
-    final response = await _client.post(
-      Uri.parse('$baseUrl$path'),
-      headers: _headers,
-      body: jsonEncode(body ?? <String, dynamic>{}),
-    );
-    return _decode(response);
-  }
-
-  Map<String, dynamic> _decode(http.Response response) {
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw BeatViewedMeApiException('HTTP ${response.statusCode}: ${response.reasonPhrase ?? 'Request failed'}');
-    }
-    final decoded = jsonDecode(response.body);
-    if (decoded is Map<String, dynamic>) return decoded;
-    throw BeatViewedMeApiException('Unexpected API response');
-  }
-
-  /// Website API: POST /user/viewed_me
-  Future<List<ViewedMeUser>> getViewedMe(ViewedMeFilter filter) async {
-    final json = await _post('/user/viewed_me', filter.toJson());
-    if (_okStatus(json['status'])) {
-      final data = json['data'];
-      if (data is List) return data.map((e) => ViewedMeUser.fromJson(Map<String, dynamic>.from(e))).toList();
-      return <ViewedMeUser>[];
-    }
-
-    final message = _string(json['message']);
-    if (message.toLowerCase().contains('token')) {
-      throw BeatViewedMeApiException(message);
-    }
-    return <ViewedMeUser>[];
-  }
-
-  /// Website API: POST /user/create_chat_room
-  Future<void> createChatRoom({
-    required String fromUser,
-    required String toUser,
-    required String lastLogin,
-  }) async {
-    final json = await _post('/user/create_chat_room', {
-      'from_user': fromUser,
-      'to_user': toUser,
-      'last_login': lastLogin,
-    });
-    if (!_okStatus(json['status']) && _string(json['message']).toLowerCase().contains('token')) {
-      throw BeatViewedMeApiException(_string(json['message'], 'Unable to create chat room'));
-    }
-  }
-
-  /// Common layout API used by the web header before opening this page.
-  /// It returns membership_expire; the Angular code stores it as `membership`.
-  Future<String?> checkLoginUserMembership() async {
-    final json = await _post('/user/check_login_user_membership');
-    return json['membership_expire']?.toString();
-  }
-
-  /// Optional common layout count API, included because the web shell calls it.
-  Future<Map<String, dynamic>> notificationAllCount() => _get('/notification/all_count');
-}
-
-class ViewedMeFilter {
-  const ViewedMeFilter({
-    this.type = 'all',
-    this.searchKeyword = '',
-    this.locationText = '',
-    this.lat = '0',
-    this.lng = '0',
-    this.city = '0',
-    this.profileTypeArray = const <String>[],
-  });
-
-  final String type; // latest, all
-  final String searchKeyword;
-  final String locationText;
-  final String lat;
-  final String lng;
-  final String city;
-  final List<String> profileTypeArray; // Couple, Female, Male, Transgender
-
-  ViewedMeFilter copyWith({
-    String? type,
-    String? searchKeyword,
-    String? locationText,
-    String? lat,
-    String? lng,
-    String? city,
-    List<String>? profileTypeArray,
-  }) {
-    return ViewedMeFilter(
-      type: type ?? this.type,
-      searchKeyword: searchKeyword ?? this.searchKeyword,
-      locationText: locationText ?? this.locationText,
-      lat: lat ?? this.lat,
-      lng: lng ?? this.lng,
-      city: city ?? this.city,
-      profileTypeArray: profileTypeArray ?? this.profileTypeArray,
-    );
-  }
-
-  Map<String, dynamic> toJson() => {
-        'type': type,
-        // Initial Angular request sends search_keyword; filter submit sends keyword.
-        // Sending both keeps the screen compatible with the current backend.
-        'search_keyword': searchKeyword,
-        'keyword': searchKeyword,
-        'lat': lat,
-        'lng': lng,
-        'city': city,
-        'profileTypeArray': profileTypeArray,
-      };
-}
-
-class ViewedMeUserImage {
-  ViewedMeUserImage({required this.profileImage});
-  final String profileImage;
-
-  factory ViewedMeUserImage.fromJson(Map<String, dynamic> json) => ViewedMeUserImage(
-        profileImage: _string(json['profile_image']),
-      );
-}
-
-class ViewedMeUserVideo {
-  ViewedMeUserVideo({required this.video});
-  final String video;
-
-  factory ViewedMeUserVideo.fromJson(Map<String, dynamic> json) => ViewedMeUserVideo(
-        video: _string(json['video']),
-      );
-}
-
-class ViewedMeUser {
-  ViewedMeUser({
-    required this.raw,
-    required this.id,
-    required this.username,
-    required this.email,
-    required this.profileType,
-    required this.genderProfileType,
-    required this.age,
-    required this.age2,
-    required this.formattedAddress,
-    required this.totalDistance,
-    required this.distance,
-    required this.lastLogin,
-    required this.likesCount,
-    required this.friendsCount,
-    required this.validationCount,
-    required this.images,
-    required this.videos,
-  });
-
-  final Map<String, dynamic> raw;
-  final String id;
-  final String username;
-  final String email;
-  final String profileType;
-  final String genderProfileType;
-  final String age;
-  final String age2;
-  final String formattedAddress;
-  final String totalDistance;
-  final String distance;
-  final String lastLogin;
-  final int likesCount;
-  final int friendsCount;
-  final int validationCount;
-  final List<ViewedMeUserImage> images;
-  final List<ViewedMeUserVideo> videos;
-
-  factory ViewedMeUser.fromJson(Map<String, dynamic> json) {
-    final imageList = json['image'] is List ? json['image'] as List : const [];
-    final videoList = json['video'] is List ? json['video'] as List : const [];
-    return ViewedMeUser(
-      raw: json,
-      id: _string(json['id']),
-      username: _string(json['username']),
-      email: _string(json['email']),
-      profileType: _string(json['profile_type']),
-      genderProfileType: _string(json['gender_profile_type']),
-      age: _string(json['age'], '21'),
-      age2: _string(json['age2']),
-      formattedAddress: _string(json['formatted_address']),
-      totalDistance: _string(json['total_distance']),
-      distance: _string(json['distance']),
-      lastLogin: _string(json['last_login']),
-      likesCount: _int(json['likes_count']),
-      friendsCount: _int(json['friends_count']),
-      validationCount: _int(json['validation_count']),
-      images: imageList
-          .whereType<Map>()
-          .map((e) => ViewedMeUserImage.fromJson(Map<String, dynamic>.from(e)))
-          .toList(),
-      videos: videoList
-          .whereType<Map>()
-          .map((e) => ViewedMeUserVideo.fromJson(Map<String, dynamic>.from(e)))
-          .toList(),
-    );
-  }
-
-  String get primaryImage => images.isNotEmpty ? images.first.profileImage : '';
-
-  bool flag(String key) => raw[key]?.toString() == '1';
-}
-
 class ViewedMePage extends StatefulWidget {
   const ViewedMePage({
     super.key,
@@ -312,7 +50,7 @@ class ViewedMePage extends StatefulWidget {
   /// Pass your own API instance or pass accessToken/accessSign.
   /// If neither is passed, the widget reads SharedPreferences keys:
   /// Access-Token, Access-Sign, user-id, membership.
-  final BeatViewedMeApi? api;
+  final ApiService? api;
   final String? accessToken;
   final String? accessSign;
   final String? loginUserId;
@@ -334,7 +72,9 @@ class ViewedMePage extends StatefulWidget {
 }
 
 class _ViewedMePageState extends State<ViewedMePage> {
-  BeatViewedMeApi? _api;
+  ApiService? _api;
+  String _accessToken = '';
+  String _accessSign = '';
   ViewedMeFilter _filter = const ViewedMeFilter();
   List<ViewedMeUser> _friends = <ViewedMeUser>[];
   bool _booting = true;
@@ -359,7 +99,6 @@ class _ViewedMePageState extends State<ViewedMePage> {
   static const Color _pink = Color(0xFFE91E63);
   static const Color _navy = Color(0xFF06032C);
 
-
   bool get _lockedByMembership {
     if (!widget.lockCardsWhenMembershipValueIsYes) return false;
     return _membershipValue == 'Yes';
@@ -374,8 +113,9 @@ class _ViewedMePageState extends State<ViewedMePage> {
   Future<void> _bootstrap() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      
-      final token = widget.accessToken ??
+
+      _accessToken =
+          widget.accessToken ??
           prefs.getString('Access-Token') ??
           prefs.getString('access_token') ??
           prefs.getString('accessToken') ??
@@ -383,23 +123,30 @@ class _ViewedMePageState extends State<ViewedMePage> {
           prefs.getString('auth_token') ??
           '';
 
-      final sign = widget.accessSign ??
+      _accessSign =
+          widget.accessSign ??
           prefs.getString('Access-Sign') ??
           prefs.getString('access_sign') ??
           prefs.getString('accessSign') ??
           prefs.getString('sign') ??
           '';
 
-      _loginUserId = widget.loginUserId ??
+      _loginUserId =
+          widget.loginUserId ??
           prefs.getString('user-id') ??
           prefs.getString('user_id') ??
           '';
 
-      _membershipValue = widget.membershipValue ?? prefs.getString('membership') ?? '';
-      _api = widget.api ?? BeatViewedMeApi(accessToken: token, accessSign: sign);
+      _membershipValue =
+          widget.membershipValue ?? prefs.getString('membership') ?? '';
+      _api = widget.api ?? ApiService();
 
-      if (widget.autoCheckMembership && token.isNotEmpty && sign.isNotEmpty) {
-        final membershipExpire = await _api!.checkLoginUserMembership();
+      if (widget.autoCheckMembership && _accessToken.isNotEmpty) {
+        final membershipData = await _api!.checkLoginUserMembership(
+          token: _accessToken,
+        );
+        final membershipExpire = membershipData['membership_expire']
+            ?.toString();
         if (membershipExpire != null) {
           _membershipValue = membershipExpire;
           await prefs.setString('membership', membershipExpire);
@@ -426,9 +173,25 @@ class _ViewedMePageState extends State<ViewedMePage> {
       _error = null;
     });
     try {
-      final data = await api.getViewedMe(_filter);
+      final res = await api.getViewedMe(
+        token: _accessToken,
+        sign: _accessSign,
+        filter: _filter.toJson(),
+      );
+      if (_okStatus(res['status'])) {
+        final data = res['data'];
+        if (data is List) {
+          final list = data
+              .whereType<Map>()
+              .map((e) => ViewedMeUser.fromJson(Map<String, dynamic>.from(e)))
+              .toList();
+          if (!mounted) return;
+          setState(() => _friends = list);
+          return;
+        }
+      }
       if (!mounted) return;
-      setState(() => _friends = data);
+      setState(() => _friends = <ViewedMeUser>[]);
     } catch (e) {
       if (!mounted) return;
       setState(() => _error = e.toString());
@@ -439,12 +202,7 @@ class _ViewedMePageState extends State<ViewedMePage> {
 
   void _snack(String message, {bool error = false}) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: error ? Colors.red.shade700 : Colors.green.shade700,
-      ),
-    );
+    CustomSnackbar.show('Notification', message, isError: false);
   }
 
   Future<void> _chat(ViewedMeUser user) async {
@@ -452,12 +210,22 @@ class _ViewedMePageState extends State<ViewedMePage> {
     if (api == null) return;
     setState(() => _loading = true);
     try {
-      await api.createChatRoom(fromUser: _loginUserId, toUser: user.id, lastLogin: user.lastLogin);
+      await api.createChatRoom(
+        token: _accessToken,
+        sign: _accessSign,
+        fromUser: _loginUserId,
+        toUser: user.id,
+        lastLogin: user.lastLogin,
+      );
       if (!mounted) return;
       if (widget.onOpenMessenger != null) {
         widget.onOpenMessenger!(context, user);
       } else {
-        Navigator.pushNamed(context, '/messenger', arguments: {'userid': _btoa(user.email)});
+        Navigator.pushNamed(
+          context,
+          '/messenger',
+          arguments: {'userid': _btoa(user.email)},
+        );
       }
     } catch (e) {
       _snack(e.toString(), error: true);
@@ -529,23 +297,28 @@ class _ViewedMePageState extends State<ViewedMePage> {
             }
 
             Widget radio(String label, String value) => InkWell(
-                  onTap: () => setModalState(() => draft = draft.copyWith(type: value)),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Row(
-                      children: [
-                        Radio<String>(
-                          value: value,
-                          groupValue: draft.type,
-                          activeColor: Colors.white,
-                          fillColor: MaterialStateProperty.all(Colors.white),
-                          onChanged: (v) => setModalState(() => draft = draft.copyWith(type: v)),
-                        ),
-                        Text(label, style: const TextStyle(color: Colors.white, fontSize: 13)),
-                      ],
+              onTap: () =>
+                  setModalState(() => draft = draft.copyWith(type: value)),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  children: [
+                    Radio<String>(
+                      value: value,
+                      groupValue: draft.type,
+                      activeColor: Colors.white,
+                      fillColor: MaterialStateProperty.all(Colors.white),
+                      onChanged: (v) =>
+                          setModalState(() => draft = draft.copyWith(type: v)),
                     ),
-                  ),
-                );
+                    Text(
+                      label,
+                      style: const TextStyle(color: Colors.white, fontSize: 13),
+                    ),
+                  ],
+                ),
+              ),
+            );
 
             Widget checkbox(String label, String value, Color dotColor) {
               final checked = draft.profileTypeArray.contains(value);
@@ -553,7 +326,9 @@ class _ViewedMePageState extends State<ViewedMePage> {
                 onTap: () {
                   final next = List<String>.from(draft.profileTypeArray);
                   checked ? next.remove(value) : next.add(value);
-                  setModalState(() => draft = draft.copyWith(profileTypeArray: next));
+                  setModalState(
+                    () => draft = draft.copyWith(profileTypeArray: next),
+                  );
                 },
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 4),
@@ -565,14 +340,33 @@ class _ViewedMePageState extends State<ViewedMePage> {
                         checkColor: _maroon,
                         side: const BorderSide(color: Colors.white),
                         onChanged: (v) {
-                          final next = List<String>.from(draft.profileTypeArray);
+                          final next = List<String>.from(
+                            draft.profileTypeArray,
+                          );
                           v == true ? next.add(value) : next.remove(value);
-                          setModalState(() => draft = draft.copyWith(profileTypeArray: next.toSet().toList()));
+                          setModalState(
+                            () => draft = draft.copyWith(
+                              profileTypeArray: next.toSet().toList(),
+                            ),
+                          );
                         },
                       ),
-                      Text(label, style: const TextStyle(color: Colors.white, fontSize: 13)),
+                      Text(
+                        label,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 13,
+                        ),
+                      ),
                       const SizedBox(width: 6),
-                      Container(width: 8, height: 8, decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle)),
+                      Container(
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          color: dotColor,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -580,7 +374,9 @@ class _ViewedMePageState extends State<ViewedMePage> {
             }
 
             return Padding(
-              padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.of(context).viewInsets.bottom,
+              ),
               child: Container(
                 decoration: const BoxDecoration(
                   gradient: LinearGradient(
@@ -603,7 +399,10 @@ class _ViewedMePageState extends State<ViewedMePage> {
                             width: 42,
                             height: 4,
                             margin: const EdgeInsets.only(bottom: 12),
-                            decoration: BoxDecoration(color: Colors.white54, borderRadius: BorderRadius.circular(20)),
+                            decoration: BoxDecoration(
+                              color: Colors.white54,
+                              borderRadius: BorderRadius.circular(20),
+                            ),
                           ),
                         ),
                         radio('Latest', 'latest'),
@@ -614,21 +413,38 @@ class _ViewedMePageState extends State<ViewedMePage> {
                         checkbox('Males', 'Male', Colors.orange),
                         checkbox('Transgenders', 'Transgender', Colors.yellow),
                         const SizedBox(height: 8),
-                        _filterTextField(_filterSearchController, 'Search Username...'),
+                        _filterTextField(
+                          _filterSearchController,
+                          'Search Username...',
+                        ),
                         const SizedBox(height: 8),
-                        _filterTextField(_filterLocationController, 'Search Location...'),
+                        _filterTextField(
+                          _filterLocationController,
+                          'Search Location...',
+                        ),
                         const SizedBox(height: 12),
                         ElevatedButton(
                           style: ElevatedButton.styleFrom(
                             backgroundColor: Colors.white,
                             foregroundColor: Colors.black,
                             elevation: 0,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(4),
+                            ),
                           ),
                           onPressed: resolvingLocation ? null : submit,
                           child: resolvingLocation
-                              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                              : const Text('Ok', style: TextStyle(fontWeight: FontWeight.w600)),
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Text(
+                                  'Ok',
+                                  style: TextStyle(fontWeight: FontWeight.w600),
+                                ),
                         ),
                       ],
                     ),
@@ -657,7 +473,10 @@ class _ViewedMePageState extends State<ViewedMePage> {
         fillColor: Colors.white,
         isDense: true,
         contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(4), borderSide: BorderSide.none),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(4),
+          borderSide: BorderSide.none,
+        ),
       ),
     );
   }
@@ -666,22 +485,36 @@ class _ViewedMePageState extends State<ViewedMePage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        leading: IconButton(onPressed: (){Navigator.pop(context);}, icon: const Icon(Icons.arrow_back_ios_new,size: 20, color: _primary)),
-        title: 
-         RichText(
-            text: TextSpan(
-              text: 'Viewed Me ',
-              style: const TextStyle(color: _primary, fontSize: 22, fontWeight: FontWeight.w600),
-              children: [
-                if (_friends.isNotEmpty)
-                  TextSpan(text: '(${_friends.length})', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
-              ],
-            ),
-          ),
-          
-          centerTitle: true,
+        leading: IconButton(
+          onPressed: () {
+            Navigator.pop(context);
+          },
+          icon: const Icon(Icons.arrow_back_ios_new, size: 20, color: _primary),
         ),
-      
+        title: RichText(
+          text: TextSpan(
+            text: 'Viewed Me ',
+            style: const TextStyle(
+              color: _primary,
+              fontSize: 22,
+              fontWeight: FontWeight.w600,
+            ),
+            children: [
+              if (_friends.isNotEmpty)
+                TextSpan(
+                  text: '(${_friends.length})',
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+            ],
+          ),
+        ),
+
+        centerTitle: true,
+      ),
+
       backgroundColor: _lightBg,
       body: SafeArea(
         child: Stack(
@@ -693,10 +526,14 @@ class _ViewedMePageState extends State<ViewedMePage> {
                 padding: const EdgeInsets.all(20),
                 children: [
                   _header(),
-                  if (_booting) const Padding(
-                    padding: EdgeInsets.only(top: 80),
-                    child: Center(child: CircularProgressIndicator(color: _maroon)),
-                  ) else if (_error != null) ...[
+                  if (_booting)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 80),
+                      child: Center(
+                        child: CircularProgressIndicator(color: _maroon),
+                      ),
+                    )
+                  else if (_error != null) ...[
                     _errorBox(_error!),
                   ] else if (_friends.isEmpty && !_loading) ...[
                     _noData(),
@@ -714,7 +551,10 @@ class _ViewedMePageState extends State<ViewedMePage> {
                     color: Colors.black.withOpacity(0.04),
                     alignment: Alignment.topCenter,
                     padding: const EdgeInsets.only(top: 8),
-                    child: const LinearProgressIndicator(minHeight: 3, color: _maroon),
+                    child: const LinearProgressIndicator(
+                      minHeight: 3,
+                      color: _maroon,
+                    ),
                   ),
                 ),
               ),
@@ -749,12 +589,16 @@ class _ViewedMePageState extends State<ViewedMePage> {
             borderRadius: BorderRadius.circular(8),
             child: Container(
               padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8)),
-              child: SvgPicture.network(
-                _webAsset('assets/img/icons/filter.svg'),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: SvgPicture.asset(
+                'assets/icons/filter.svg',
                 width: 20,
                 height: 20,
-                placeholderBuilder: (_) => const Icon(Icons.filter_alt, size: 20, color: _maroon),
+                placeholderBuilder: (_) =>
+                    const Icon(Icons.filter_alt, size: 20, color: _maroon),
               ),
             ),
           ),
@@ -766,7 +610,11 @@ class _ViewedMePageState extends State<ViewedMePage> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
-        final columns = width >= 920 ? 4 : width >= 620 ? 2 : 1;
+        final columns = width >= 920
+            ? 4
+            : width >= 620
+            ? 2
+            : 1;
         return GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
@@ -801,71 +649,92 @@ class _ViewedMePageState extends State<ViewedMePage> {
           onTap: () => _openProfile(user),
           child: Container(
             margin: const EdgeInsets.only(top: 60),
-          height: 425,
-          width: double.infinity,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
-            gradient: const LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [_maroon, _navy],
+            height: 425,
+            width: double.infinity,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(20),
+              gradient: const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [_maroon, _navy],
+              ),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x4D000000),
+                  blurRadius: 40,
+                  offset: Offset(0, 20),
+                ),
+              ],
             ),
-            boxShadow: const [BoxShadow(color: Color(0x4D000000), blurRadius: 40, offset: Offset(0, 20))],
-          ),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 64, 16, 12),
-            child: Column(
-              children: [
-                InkWell(
-                  onTap: () => _openProfile(user),
-                  child: Text(
-                    user.username,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w600),
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  user.age2.isNotEmpty ? 'Age ${user.age} | ${user.age2}' : 'Age ${user.age}',
-                  style: const TextStyle(color: Colors.white, fontSize: 13),
-                ),
-                const SizedBox(height: 8),
-                _genderIcons(user),
-                const SizedBox(height: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                  decoration: BoxDecoration(color: _pink, borderRadius: BorderRadius.circular(12)),
-                  child: Text(
-                    user.genderProfileType,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Colors.white, fontSize: 12),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                _locationLine(user),
-                const SizedBox(height: 10),
-                if (_loginUserId != user.id)
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 64, 16, 12),
+              child: Column(
+                children: [
                   InkWell(
-                    onTap: () => _chat(user),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(4),
-                      child: Image.network(
-                        _webAsset('assets/img/icons/chat.jpg'),
-                        width: 30,
-                        height: 30,
-                        errorBuilder: (_, __, ___) => const Icon(Icons.chat_bubble, color: Colors.white),
+                    onTap: () => _openProfile(user),
+                    child: Text(
+                      user.username,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
-                const Spacer(),
-                _actionBar(user, imageCount, videoCount),
-              ],
+                  const SizedBox(height: 6),
+                  Text(
+                    (user.age2.isNotEmpty && user.age2 != '0')
+                        ? 'Age ${user.age} | ${user.age2}'
+                        : 'Age ${user.age}',
+                    style: const TextStyle(color: Colors.white, fontSize: 13),
+                  ),
+                  const SizedBox(height: 8),
+                  _genderIcons(user),
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: _pink,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      user.genderProfileType,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.white, fontSize: 12),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  _locationLine(user),
+                  const SizedBox(height: 10),
+                  if (_loginUserId != user.id)
+                    InkWell(
+                      onTap: () => _chat(user),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(4),
+                        child: Image.network(
+                          _webAsset('assets/img/icons/chat.jpg'),
+                          width: 30,
+                          height: 30,
+                          errorBuilder: (_, __, ___) => const Icon(
+                            Icons.chat_bubble,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ),
+                  const Spacer(),
+                  _actionBar(user, imageCount, videoCount),
+                ],
+              ),
             ),
           ),
-        ),
         ),
         Positioned(
           top: 0,
@@ -896,8 +765,18 @@ class _ViewedMePageState extends State<ViewedMePage> {
         height: 425,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(20),
-          gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [_maroon, _navy]),
-          boxShadow: const [BoxShadow(color: Color(0x4D000000), blurRadius: 40, offset: Offset(0, 20))],
+          gradient: const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [_maroon, _navy],
+          ),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x4D000000),
+              blurRadius: 40,
+              offset: Offset(0, 20),
+            ),
+          ],
         ),
         child: Center(
           child: Container(
@@ -909,7 +788,8 @@ class _ViewedMePageState extends State<ViewedMePage> {
               child: Image.network(
                 _webAsset('assets/img/celebrity/bg-logo.jpg'),
                 fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => const Icon(Icons.lock, color: Colors.white, size: 54),
+                errorBuilder: (_, __, ___) =>
+                    const Icon(Icons.lock, color: Colors.white, size: 54),
               ),
             ),
           ),
@@ -920,12 +800,18 @@ class _ViewedMePageState extends State<ViewedMePage> {
 
   Widget _genderIcons(ViewedMeUser user) {
     final icons = <String>[];
-    if (user.flag('couple_male_female_swingers')) icons.add('assets/img/icons/couple-logo.svg');
-    if (user.flag('couple_female_female_swingers')) icons.add('assets/img/icons/female-logo.svg');
-    if (user.flag('couple_male_male_swingers')) icons.add('assets/img/icons/male-logo.svg');
-    if (user.flag('couple_male_swingers')) icons.add('assets/img/icons/single-male.svg');
-    if (user.flag('couple_female_swingers')) icons.add('assets/img/icons/single-female.svg');
-    if (user.flag('couple_transgender_swingers')) icons.add('assets/img/icons/transgender-logo.svg');
+    if (user.flag('couple_male_female_swingers'))
+      icons.add('assets/icons/couple-logo.svg');
+    if (user.flag('couple_female_female_swingers'))
+      icons.add('assets/icons/female-logo.svg');
+    if (user.flag('couple_male_male_swingers'))
+      icons.add('assets/icons/male-logo.svg');
+    if (user.flag('couple_male_swingers'))
+      icons.add('assets/icons/single-male.svg');
+    if (user.flag('couple_female_swingers'))
+      icons.add('assets/icons/single-female.svg');
+    if (user.flag('couple_transgender_swingers'))
+      icons.add('assets/icons/transgender-logo.svg');
 
     if (icons.isEmpty) return const SizedBox(height: 20);
     return Row(
@@ -934,11 +820,12 @@ class _ViewedMePageState extends State<ViewedMePage> {
           .map(
             (path) => Padding(
               padding: const EdgeInsets.symmetric(horizontal: 3),
-              child: SvgPicture.network(
-                _webAsset(path),
+              child: SvgPicture.asset(
+                path,
                 width: 20,
                 height: 20,
-                placeholderBuilder: (_) => const SizedBox(width: 20, height: 20),
+                placeholderBuilder: (_) =>
+                    const SizedBox(width: 20, height: 20),
               ),
             ),
           )
@@ -964,24 +851,28 @@ class _ViewedMePageState extends State<ViewedMePage> {
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ),
       ],
     );
   }
 
-  Widget _smallButton(String text, Color color, VoidCallback onTap) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(5),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-        decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(5)),
-        child: Text(text, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600)),
-      ),
-    );
-  }
+  // Widget _smallButton(String text, Color color, VoidCallback onTap) {
+  //   return InkWell(
+  //     onTap: onTap,
+  //     borderRadius: BorderRadius.circular(5),
+  //     child: Container(
+  //       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+  //       decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(5)),
+  //       child: Text(text, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600)),
+  //     ),
+  //   );
+  // }
 
   Widget _actionBar(ViewedMeUser user, int imageCount, int videoCount) {
     return Padding(
@@ -989,11 +880,27 @@ class _ViewedMePageState extends State<ViewedMePage> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: [
-          _actionItem('assets/img/icons/camera.svg', '$imageCount', imageCount > 0 ? () => _showImages(user) : null),
+          _actionItem(
+            'assets/img/icons/camera.svg',
+            '$imageCount',
+            imageCount > 0 ? () => _showImages(user) : null,
+          ),
           _actionItem('assets/img/icons/like.svg', '${user.likesCount}', null),
-          _actionItem('assets/img/icons/people.svg', '${user.friendsCount}', null),
-          _actionItem('assets/img/icons/share.svg', '${user.validationCount}', null),
-          _actionItem('assets/img/icons/video.svg', '$videoCount', videoCount > 0 ? () => _showVideos(user) : null),
+          _actionItem(
+            'assets/img/icons/people.svg',
+            '${user.friendsCount}',
+            null,
+          ),
+          _actionItem(
+            'assets/img/icons/share.svg',
+            '${user.validationCount}',
+            null,
+          ),
+          _actionItem(
+            'assets/img/icons/video.svg',
+            '$videoCount',
+            videoCount > 0 ? () => _showVideos(user) : null,
+          ),
         ],
       ),
     );
@@ -1003,17 +910,22 @@ class _ViewedMePageState extends State<ViewedMePage> {
     final child = Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        SvgPicture.network(
-          _webAsset(iconPath),
-          // width: 22,
-          // height: 22,
-
+        SvgPicture.asset(
+          iconPath.replaceAll('assets/img/icons/', 'assets/icons/'),
           width: 15,
           height: 15,
-          placeholderBuilder: (_) => const Icon(Icons.circle, color: Colors.white, size: 18),
+          placeholderBuilder: (_) =>
+              const Icon(Icons.circle, color: Colors.white, size: 18),
         ),
         const SizedBox(height: 3),
-        Text(count, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600)),
+        Text(
+          count,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
       ],
     );
     if (onTap == null) return Opacity(opacity: 0.92, child: child);
@@ -1039,7 +951,9 @@ class _ViewedMePageState extends State<ViewedMePage> {
       ),
       loadingBuilder: (context, child, loading) {
         if (loading == null) return child;
-        return const Center(child: CircularProgressIndicator(strokeWidth: 2, color: _maroon));
+        return const Center(
+          child: CircularProgressIndicator(strokeWidth: 2, color: _maroon),
+        );
       },
     );
   }
@@ -1055,7 +969,8 @@ class _ViewedMePageState extends State<ViewedMePage> {
           child: Image.network(
             _resolveMediaUrl(user.images[index].profileImage),
             fit: BoxFit.contain,
-            errorBuilder: (_, __, ___) => const Icon(Icons.broken_image, color: Colors.white, size: 60),
+            errorBuilder: (_, __, ___) =>
+                const Icon(Icons.broken_image, color: Colors.white, size: 60),
           ),
         ),
       ),
@@ -1069,7 +984,9 @@ class _ViewedMePageState extends State<ViewedMePage> {
       builder: (_) => _MediaDialog(
         title: user.username,
         itemCount: user.videos.length,
-        itemBuilder: (context, index) => _NetworkVideoPlayer(url: _resolveMediaUrl(user.videos[index].video)),
+        itemBuilder: (context, index) => _NetworkVideoPlayer(
+          url: _resolveMediaUrl(user.videos[index].video),
+        ),
       ),
     );
   }
@@ -1078,16 +995,26 @@ class _ViewedMePageState extends State<ViewedMePage> {
     return Container(
       margin: const EdgeInsets.only(top: 30),
       padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+      ),
       child: Column(
         children: [
           const Icon(Icons.error_outline, color: Colors.red, size: 42),
           const SizedBox(height: 10),
-          Text(message, textAlign: TextAlign.center, style: const TextStyle(color: Colors.black87)),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: Colors.black87),
+          ),
           const SizedBox(height: 14),
           ElevatedButton(
             onPressed: _loadFriends,
-            style: ElevatedButton.styleFrom(backgroundColor: _maroon, foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: _maroon,
+              foregroundColor: Colors.white,
+            ),
             child: const Text('Retry'),
           ),
         ],
@@ -1102,23 +1029,47 @@ class _ViewedMePageState extends State<ViewedMePage> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(15),
-        boxShadow: const [BoxShadow(color: Color(0x0D000000), blurRadius: 30, offset: Offset(0, 10))],
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x0D000000),
+            blurRadius: 30,
+            offset: Offset(0, 10),
+          ),
+        ],
       ),
       child: Column(
         children: [
           Container(
             width: 120,
             height: 120,
-            decoration: const BoxDecoration(color: Color(0x1A01529C), shape: BoxShape.circle),
-            child: const Icon(Icons.person_off_outlined, size: 62, color: _maroon),
+            decoration: const BoxDecoration(
+              color: Color(0x1A01529C),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.person_off_outlined,
+              size: 62,
+              color: _maroon,
+            ),
           ),
           const SizedBox(height: 25),
-          const Text('No Record Found', style: TextStyle(color: _primary, fontWeight: FontWeight.w600, fontSize: 24)),
+          const Text(
+            'No Record Found',
+            style: TextStyle(
+              color: _primary,
+              fontWeight: FontWeight.w600,
+              fontSize: 24,
+            ),
+          ),
           const SizedBox(height: 10),
           const Text(
             "It looks like no one has viewed your profile yet. Try updating your profile or joining some events!",
             textAlign: TextAlign.center,
-            style: TextStyle(color: Color(0xFF777777), fontSize: 16, height: 1.6),
+            style: TextStyle(
+              color: Color(0xFF777777),
+              fontSize: 16,
+              height: 1.6,
+            ),
           ),
         ],
       ),
@@ -1133,13 +1084,24 @@ class _ViewedMePageState extends State<ViewedMePage> {
         child: Container(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(12),
-            gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [_maroon, _navy]),
+            gradient: const LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [_maroon, _navy],
+            ),
           ),
           padding: const EdgeInsets.all(22),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text('Beat Flirt Team!', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w700)),
+              const Text(
+                'Beat Flirt Team!',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
               const SizedBox(height: 12),
               const Text(
                 '"You have not purchased a Beat Flirt membership plan. Buy membership"',
@@ -1148,7 +1110,10 @@ class _ViewedMePageState extends State<ViewedMePage> {
               ),
               const SizedBox(height: 18),
               ElevatedButton(
-                style: ElevatedButton.styleFrom(backgroundColor: _maroon, foregroundColor: Colors.white),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: _maroon,
+                  foregroundColor: Colors.white,
+                ),
                 onPressed: () {
                   Navigator.pop(context);
                   if (widget.onOpenMembership != null) {
@@ -1171,7 +1136,11 @@ class _ViewedMePageState extends State<ViewedMePage> {
 }
 
 class _MediaDialog extends StatefulWidget {
-  const _MediaDialog({required this.title, required this.itemCount, required this.itemBuilder});
+  const _MediaDialog({
+    required this.title,
+    required this.itemCount,
+    required this.itemBuilder,
+  });
 
   final String title;
   final int itemCount;
@@ -1207,11 +1176,21 @@ class _MediaDialogState extends State<_MediaDialog> {
                       widget.title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w600),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
-                  Text('${_index + 1}/${widget.itemCount}', style: const TextStyle(color: Colors.white70)),
-                  IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close, color: Colors.white)),
+                  Text(
+                    '${_index + 1}/${widget.itemCount}',
+                    style: const TextStyle(color: Colors.white70),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.close, color: Colors.white),
+                  ),
                 ],
               ),
             ),
@@ -1262,27 +1241,45 @@ class _NetworkVideoPlayerState extends State<_NetworkVideoPlayer> {
       future: _init,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
-          return const Center(child: CircularProgressIndicator(color: Colors.white));
+          return const Center(
+            child: CircularProgressIndicator(color: Colors.white),
+          );
         }
         if (snapshot.hasError || _controller == null) {
-          return const Center(child: Icon(Icons.videocam_off, color: Colors.white, size: 64));
+          return const Center(
+            child: Icon(Icons.videocam_off, color: Colors.white, size: 64),
+          );
         }
         final controller = _controller!;
         return Center(
           child: GestureDetector(
             onTap: () {
-              setState(() => controller.value.isPlaying ? controller.pause() : controller.play());
+              setState(
+                () => controller.value.isPlaying
+                    ? controller.pause()
+                    : controller.play(),
+              );
             },
             child: Stack(
               alignment: Alignment.center,
               children: [
-                AspectRatio(aspectRatio: controller.value.aspectRatio, child: VideoPlayer(controller)),
+                AspectRatio(
+                  aspectRatio: controller.value.aspectRatio,
+                  child: VideoPlayer(controller),
+                ),
                 if (!controller.value.isPlaying)
                   Container(
                     width: 74,
                     height: 74,
-                    decoration: BoxDecoration(color: Colors.black.withOpacity(0.45), shape: BoxShape.circle),
-                    child: const Icon(Icons.play_arrow, color: Colors.white, size: 52),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withOpacity(0.45),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.play_arrow,
+                      color: Colors.white,
+                      size: 52,
+                    ),
                   ),
               ],
             ),

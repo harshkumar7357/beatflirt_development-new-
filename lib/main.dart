@@ -30,6 +30,14 @@ class MyApp extends StatelessWidget {
         scaffoldBackgroundColor: const Color(0xFFFFF4FA),
         splashColor: Colors.transparent,
         highlightColor: Colors.transparent,
+        snackBarTheme: SnackBarThemeData(
+          backgroundColor: const Color(0xFF3B0827),
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
+          contentTextStyle: const TextStyle(color: Colors.white, fontSize: 14),
+        ),
         pageTransitionsTheme: const PageTransitionsTheme(
           builders: {
             TargetPlatform.android: FadeUpwardsPageTransitionsBuilder(),

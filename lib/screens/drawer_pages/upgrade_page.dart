@@ -3,8 +3,7 @@ import 'package:beatflirt/providers/membership_provider.dart';
 import 'package:beatflirt/providers/payment_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:get/get.dart';
-import 'package:razorpay_flutter/razorpay_flutter.dart';
+import '../payment_form_dialog_box.dart';
 
 // Provider to manage selected subscription plan
 class SelectedPlanNotifier extends Notifier<int> {
@@ -30,30 +29,11 @@ class UpgradePage extends ConsumerStatefulWidget {
 }
 
 class _UpgradePageState extends ConsumerState<UpgradePage> {
-  late Razorpay _razorpay;
-
   MembershipModel? _selectedPlanForPayment;
 
   @override
   void initState() {
     super.initState();
-
-    _razorpay = Razorpay();
-
-    _razorpay.on(
-      Razorpay.EVENT_PAYMENT_SUCCESS,
-      _handlePaymentSuccess,
-    );
-
-    _razorpay.on(
-      Razorpay.EVENT_PAYMENT_ERROR,
-      _handlePaymentError,
-    );
-
-    _razorpay.on(
-      Razorpay.EVENT_EXTERNAL_WALLET,
-      _handleExternalWallet,
-    );
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       debugPrint('🔵 UpgradePage opened — fetching memberships');
@@ -65,118 +45,27 @@ class _UpgradePageState extends ConsumerState<UpgradePage> {
 
   @override
   void dispose() {
-    _razorpay.clear();
     super.dispose();
-  }
-
-  Future<void> _handlePaymentSuccess(
-    PaymentSuccessResponse response,
-  ) async {
-    final selectedPlan = _selectedPlanForPayment;
-
-    if (selectedPlan == null) return;
-
-    try {
-      final amount = selectedPlan.headingTitlePrice;
-
-      await ref.read(membershipProvider.notifier).buyMembership(
-            membershipId: selectedPlan.id,
-            paymentId: response.paymentId ?? '',
-            amount: amount,
-          );
-
-      if (!mounted) return;
-
-      Get.snackbar(
-        'Payment Successful',
-        'Your membership has been upgraded to ${selectedPlan.headingTitleName}',
-        snackPosition: SnackPosition.TOP,
-        backgroundColor: Colors.green,
-        colorText: Colors.white,
-        duration: const Duration(seconds: 3),
-      );
-    } catch (e) {
-      if (!mounted) return;
-
-      Get.snackbar(
-        'Update Failed',
-        "Payment was successful but we couldn't update your plan. Please contact support.",
-        snackPosition: SnackPosition.TOP,
-        backgroundColor: Colors.orange,
-        colorText: Colors.white,
-        duration: const Duration(seconds: 5),
-      );
-    } finally {
-      _selectedPlanForPayment = null;
-    }
-  }
-
-  void _handlePaymentError(PaymentFailureResponse response) {
-    Get.snackbar(
-      'Payment Failed',
-      response.message?.isNotEmpty == true ? response.message! : 'Try Again',
-      snackPosition: SnackPosition.TOP,
-      backgroundColor: Colors.red,
-      colorText: Colors.white,
-      duration: const Duration(seconds: 2),
-    );
-  }
-
-  void _handleExternalWallet(ExternalWalletResponse response) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('External Wallet: ${response.walletName}'),
-        backgroundColor: Colors.blue,
-      ),
-    );
   }
 
   void _startPayment(
     MembershipModel plan,
     PaymentState paymentState,
   ) {
-    final amount = double.tryParse(plan.headingTitlePrice) ?? 0.0;
-
-    if (amount <= 0) return;
-
     _selectedPlanForPayment = plan;
-
-    // Razorpay expects smallest currency unit.
-    // INR example: rupees * 100 = paise
-    final convertedAmount = amount * paymentState.currency.rate * 100;
-
-    final options = {
-      // TODO: Replace this with your real Razorpay key.
-      'key': 'rzp_test_YOUR_KEY_HERE',
-      'amount': convertedAmount.toInt(),
-      'name': 'BeatFlirt VIP',
-      'description': '${plan.headingTitleName} Subscription',
-      'prefill': {
-        'contact': '',
-        'email': '',
-      },
-      'external': {
-        'wallets': ['paytm'],
-      },
-      'notes': {
-        'membership_id': plan.id,
-      },
-    };
-
-    try {
-      _razorpay.open(options);
-    } catch (e) {
-      debugPrint('Razorpay open error: $e');
-
-      Get.snackbar(
-        'Payment Error',
-        'Unable to start payment. Please try again.',
-        snackPosition: SnackPosition.TOP,
-        backgroundColor: Colors.red,
-        colorText: Colors.white,
-        duration: const Duration(seconds: 2),
-      );
-    }
+    showDialog(
+      context: context,
+      barrierDismissible: true,
+      builder: (context) => PaymentFormDialog(
+        membershipId: plan.id,
+        planName: plan.headingTitleName,
+        planPrice: plan.headingTitlePrice,
+        onPaymentSuccess: () {
+          ref.read(membershipProvider.notifier).fetchAllMemberships();
+          ref.read(membershipProvider.notifier).fetchUserMembershipPlan();
+        },
+      ),
+    );
   }
 
   @override

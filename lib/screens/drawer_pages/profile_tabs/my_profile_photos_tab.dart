@@ -4,113 +4,11 @@ import 'dart:io';
 import 'package:beatflirt/core/services/auth_services.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
-
-// =============================================================================
-// 1. DATA MODELS
-// =============================================================================
-
-class PhotoItem {
-  final String id;
-  final String imageUrl;
-  final bool isApproved;
-  final bool isMain;
-  final File? localFile;
-
-  const PhotoItem({
-    required this.id,
-    required this.imageUrl,
-    required this.isApproved,
-    this.isMain = false,
-    this.localFile,
-  });
-
-  factory PhotoItem.fromJson(Map<String, dynamic> json) {
-    String path = (json['profile_image'] ?? json['image'] ?? '')
-        .toString()
-        .trim();
-
-    if (path.contains('public_html/app.beatflirtevent.com/')) {
-      path = path.replaceFirst(
-        '/home/beatflirtevent/public_html/app.beatflirtevent.com/',
-        'https://app.beatflirtevent.com/',
-      );
-    }
-
-    if (!path.startsWith('http') && !path.startsWith('/') && path.isNotEmpty) {
-      if (path.startsWith('assets/images/')) {
-        path = 'https://app.beatflirtevent.com/$path';
-      } else {
-        path = 'https://app.beatflirtevent.com/assets/images/$path';
-      }
-    } else if (path.startsWith('/assets/images/')) {
-      path = 'https://app.beatflirtevent.com$path';
-    }
-
-    if (path.endsWith('/assets/images/') ||
-        path.endsWith('/assets/images') ||
-        path.isEmpty) {
-      path = '';
-    }
-
-    return PhotoItem(
-      id: (json['id'] ?? '').toString(),
-      imageUrl: path,
-      isApproved: (json['status'] ?? '').toString() == '1',
-      isMain: (json['set_profile'] ?? '').toString() == '1',
-    );
-  }
-}
-
-// =============================================================================
-// 2. STATE & NOTIFIER
-// =============================================================================
-
-class PhotosTabState {
-  final bool showApproved;
-  final bool isLoading;
-  final List<PhotoItem> pendingPhotos;
-  final List<PhotoItem> approvedPhotos;
-
-  const PhotosTabState({
-    this.showApproved = true,
-    this.isLoading = false,
-    this.pendingPhotos = const [],
-    this.approvedPhotos = const [],
-  });
-
-  PhotosTabState copyWith({
-    bool? showApproved,
-    bool? isLoading,
-    List<PhotoItem>? pendingPhotos,
-    List<PhotoItem>? approvedPhotos,
-  }) {
-    return PhotosTabState(
-      showApproved: showApproved ?? this.showApproved,
-      isLoading: isLoading ?? this.isLoading,
-      pendingPhotos: pendingPhotos ?? this.pendingPhotos,
-      approvedPhotos: approvedPhotos ?? this.approvedPhotos,
-    );
-  }
-}
+import 'package:beatflirt/model/my_profile_model.dart';
+import 'package:beatflirt/Api_services/api_service.dart';
 
 class PhotosTabNotifier extends Notifier<PhotosTabState> {
-  static const String approvedUrl =
-      'https://app.beatflirtevent.com/App/user/signle_user_profile_approve_image';
-
-  static const String pendingUrl =
-      'https://app.beatflirtevent.com/App/user/signle_user_profile_pending_image';
-
-  static const String uploadUrl =
-      'https://app.beatflirtevent.com/App/upload/imageupload';
-
-  static const String linkProfileImageUrl =
-      'https://app.beatflirtevent.com/App/user/upload_profile_image';
-
-  static const String deleteProfileImageUrl =
-      'https://app.beatflirtevent.com/App/user/delete_profile_image';
-
   @override
   PhotosTabState build() {
     Future.microtask(fetchPhotos);
@@ -132,44 +30,16 @@ class PhotosTabNotifier extends Notifier<PhotosTabState> {
         return;
       }
 
-      final headers = {
-        'Authorization': 'Bearer $token',
-        'Accept': 'application/json',
-        'access-token': token,
-      };
-
-      debugPrint('[PhotosTab] GET approvedUrl: $approvedUrl');
-
-      final approvedRes = await http.get(
-        Uri.parse(approvedUrl),
-        headers: headers,
-      );
-
-      debugPrint(
-        '[PhotosTab] GET approvedRes status: ${approvedRes.statusCode}',
-      );
-      debugPrint('[PhotosTab] GET approvedRes body: ${approvedRes.body}');
-
-      debugPrint('[PhotosTab] GET pendingUrl: $pendingUrl');
-
-      final pendingRes = await http.get(
-        Uri.parse(pendingUrl),
-        headers: headers,
-      );
-
-      debugPrint(
-        '[PhotosTab] GET pendingRes status: ${pendingRes.statusCode}',
-      );
-      debugPrint('[PhotosTab] GET pendingRes body: ${pendingRes.body}');
+      final approvedRes = await ApiService().getApprovedPhotos(token: token);
+      final pendingRes = await ApiService().getPendingPhotos(token: token);
 
       List<PhotoItem> approvedList = [];
       List<PhotoItem> pendingList = [];
 
-      if (approvedRes.statusCode == 200) {
-        final data = jsonDecode(approvedRes.body);
-
-        if (data is Map && data['data'] is List) {
-          approvedList = (data['data'] as List)
+      if (approvedRes['status']?.toString() == '200') {
+        final data = approvedRes['data'];
+        if (data is List) {
+          approvedList = data
               .whereType<Map>()
               .map((e) => PhotoItem.fromJson(Map<String, dynamic>.from(e)))
               .where((p) => p.imageUrl.isNotEmpty)
@@ -177,11 +47,10 @@ class PhotosTabNotifier extends Notifier<PhotosTabState> {
         }
       }
 
-      if (pendingRes.statusCode == 200) {
-        final data = jsonDecode(pendingRes.body);
-
-        if (data is Map && data['data'] is List) {
-          pendingList = (data['data'] as List)
+      if (pendingRes['status']?.toString() == '200') {
+        final data = pendingRes['data'];
+        if (data is List) {
+          pendingList = data
               .whereType<Map>()
               .map((e) => PhotoItem.fromJson(Map<String, dynamic>.from(e)))
               .where((p) => p.imageUrl.isNotEmpty)
@@ -189,7 +58,6 @@ class PhotosTabNotifier extends Notifier<PhotosTabState> {
         }
       }
 
-      // Preserve local uploads that are still visible in UI
       final currentLocals = state.pendingPhotos
           .where((p) => p.localFile != null)
           .toList();
@@ -213,7 +81,6 @@ class PhotosTabNotifier extends Notifier<PhotosTabState> {
       localFile: File(picked.path),
     );
 
-    // Optimistic UI update
     state = state.copyWith(
       pendingPhotos: [newItem, ...state.pendingPhotos],
       showApproved: false,
@@ -230,42 +97,15 @@ class PhotosTabNotifier extends Notifier<PhotosTabState> {
       final dataUri = 'data:image/$mimeExtension;base64,$base64String';
 
       final token = await AuthService.getToken();
+      if (token == null || token.isEmpty) return;
 
-      final headers = {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-        if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
-        if (token != null && token.isNotEmpty) 'access-token': token,
-      };
+      final response = await ApiService().uploadImageBase64(token: token, base64Image: dataUri);
 
-      debugPrint('[PhotosTab] Uploading base64 to $uploadUrl...');
-
-      final response = await http.post(
-        Uri.parse(uploadUrl),
-        body: jsonEncode({'image': dataUri}),
-        headers: headers,
-      );
-
-      debugPrint('[PhotosTab] Upload response status: ${response.statusCode}');
-      debugPrint('[PhotosTab] Upload response body: ${response.body}');
-
-      if (response.statusCode == 200) {
-        final body = jsonDecode(response.body);
-
-        final imageName = body is Map ? body['data']?.toString() : null;
-
-        debugPrint('[PhotosTab] Upload returned imageName: $imageName');
+      if (response['status']?.toString() == '200') {
+        final imageName = response['data']?.toString();
 
         if (imageName != null && imageName.isNotEmpty) {
-          debugPrint('[PhotosTab] Linking profile image: $imageName');
-
-          final linkRes = await http.post(
-            Uri.parse(linkProfileImageUrl),
-            headers: headers,
-            body: jsonEncode({'profile_image': imageName}),
-          );
-
-          debugPrint('[PhotosTab] Linking response: ${linkRes.body}');
+          await ApiService().linkProfileImage(token: token, imageName: imageName);
         }
 
         await fetchPhotos();
@@ -311,25 +151,11 @@ class PhotosTabNotifier extends Notifier<PhotosTabState> {
 
     try {
       final token = await AuthService.getToken();
-
       if (token == null || token.isEmpty) return;
 
-      final headers = {
-        'Authorization': 'Bearer $token',
-        'Accept': 'application/json',
-        'access-token': token,
-        'Content-Type': 'application/json',
-      };
+      final response = await ApiService().deleteProfileImage(token: token, imageId: item.id);
 
-      final response = await http.post(
-        Uri.parse(deleteProfileImageUrl),
-        headers: headers,
-        body: jsonEncode({'image_id': item.id}),
-      );
-
-      debugPrint('[PhotosTab] Delete response: ${response.body}');
-
-      if (response.statusCode != 200) {
+      if (response['status']?.toString() != '200') {
         state = state.copyWith(
           approvedPhotos: originalApproved,
           pendingPhotos: originalPending,

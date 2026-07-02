@@ -1,22 +1,20 @@
 import 'package:beatflirt/beatflirt_landing_page.dart';
 import 'package:beatflirt/screens/login_page.dart';
-// import 'package:beatflirt/screens/main_navigation/navigation_bar2.dart';
-// import 'package:beatflirt/screens/main_navigation/navigation_bar3.dart';
-// import 'package:beatflirt/screens/main_navigation/navigations_bar.dart';
-
-
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:beatflirt/providers/membership_provider.dart';
+import 'package:get/get.dart';
 import '../core/services/auth_services.dart';
 import 'home_screen.dart';
 
-class SplashScreen extends StatefulWidget {
+class SplashScreen extends ConsumerStatefulWidget {
   const SplashScreen({super.key});
 
   @override
-  State<SplashScreen> createState() => _SplashScreenState();
+  ConsumerState<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends State<SplashScreen>
+class _SplashScreenState extends ConsumerState<SplashScreen>
     with TickerProviderStateMixin {
   late final AnimationController _introController;
   late final AnimationController _pulseController;
@@ -74,21 +72,18 @@ class _SplashScreenState extends State<SplashScreen>
       print("STEP 4: Navigator called (loggedIn: ${results.first})");
       final bool loggedIn = results.first as bool;
 
-      // final Widget nextPage = loggedIn ? const HomePage() : const LoginPage();
+      if (loggedIn) {
+        // Fetch membership details initially at start
+        ref.read(membershipProvider.notifier).fetchAllMemberships();
+        ref.read(membershipProvider.notifier).fetchUserMembershipPlan();
+      }
+
       final Widget nextPage = loggedIn ? const HomePage() : const BeatFlirtLandingPage();
 
-      // final Widget nextPage = loggedIn ? const MainNavigationPage() : const LoginPage();
-      // final Widget nextPage = loggedIn ? const MainShell() : const LoginPage();
-      // final Widget nextPage = loggedIn ? const HomePage1() : const LoginPage();
-
-      Navigator.of(
-        context,
-      ).pushReplacement(MaterialPageRoute(builder: (_) => nextPage));
+      Get.offAll(() => nextPage);
     } catch (_) {
       if (!mounted) return;
-      Navigator.of(
-        context,
-      ).pushReplacement(MaterialPageRoute(builder: (_) => const LoginPage()));
+      Get.offAll(() => const LoginPage());
     }
   }
 

@@ -1,5 +1,6 @@
 
 
+import '../../core/utils/custom_snackbar.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -451,12 +452,11 @@ class _NotesPageState extends State<NotesPage> {
 
   void _snack(String message, {bool error = false}) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: error ? Colors.red.shade700 : Colors.green.shade700,
-      ),
-    );
+    CustomSnackbar.show(
+          'Notification',
+          message,
+          isError: false,
+        );
   }
 
   Future<void> _chat(NoteUser user) async {
@@ -772,8 +772,8 @@ class _NotesPageState extends State<NotesPage> {
             child: Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8)),
-              child: SvgPicture.network(
-                _webAsset('assets/img/icons/filter.svg'),
+              child: SvgPicture.asset(
+                'assets/icons/filter.svg',
                 width: 20,
                 height: 20,
                 placeholderBuilder: (_) => const Icon(Icons.filter_alt, size: 20, color: _maroon),
@@ -852,7 +852,7 @@ class _NotesPageState extends State<NotesPage> {
                 _onlineStatus(user),
                 const SizedBox(height: 6),
                 Text(
-                  user.age2.isNotEmpty ? 'Age ${user.age} | ${user.age2}' : 'Age ${user.age}',
+                  (user.age2.isNotEmpty && user.age2 != '0') ? 'Age ${user.age} | ${user.age2}' : 'Age ${user.age}',
                   style: const TextStyle(color: Colors.white, fontSize: 13),
                 ),
                 const SizedBox(height: 8),
@@ -989,12 +989,12 @@ class _NotesPageState extends State<NotesPage> {
 
   Widget _genderIcons(NoteUser user) {
     final icons = <String>[];
-    if (user.flag('couple_male_female_swingers')) icons.add('assets/img/icons/couple-logo.svg');
-    if (user.flag('couple_female_female_swingers')) icons.add('assets/img/icons/female-logo.svg');
-    if (user.flag('couple_male_male_swingers')) icons.add('assets/img/icons/male-logo.svg');
-    if (user.flag('couple_male_swingers')) icons.add('assets/img/icons/single-male.svg');
-    if (user.flag('couple_female_swingers')) icons.add('assets/img/icons/single-female.svg');
-    if (user.flag('couple_transgender_swingers')) icons.add('assets/img/icons/transgender-logo.svg');
+    if (user.flag('couple_male_female_swingers')) icons.add('assets/icons/couple-logo.svg');
+    if (user.flag('couple_female_female_swingers')) icons.add('assets/icons/female-logo.svg');
+    if (user.flag('couple_male_male_swingers')) icons.add('assets/icons/male-logo.svg');
+    if (user.flag('couple_male_swingers')) icons.add('assets/icons/single-male.svg');
+    if (user.flag('couple_female_swingers')) icons.add('assets/icons/single-female.svg');
+    if (user.flag('couple_transgender_swingers')) icons.add('assets/icons/transgender-logo.svg');
 
     if (icons.isEmpty) return const SizedBox(height: 20);
     return Row(
@@ -1003,8 +1003,8 @@ class _NotesPageState extends State<NotesPage> {
           .map(
             (path) => Padding(
               padding: const EdgeInsets.symmetric(horizontal: 3),
-              child: SvgPicture.network(
-                _webAsset(path),
+              child: SvgPicture.asset(
+                path,
                 width: 20,
                 height: 20,
                 placeholderBuilder: (_) => const SizedBox(width: 20, height: 20),
@@ -1072,11 +1072,8 @@ class _NotesPageState extends State<NotesPage> {
     final child = Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        SvgPicture.network(
-          _webAsset(iconPath),
-          // width: 22,
-          // height: 22,
-
+        SvgPicture.asset(
+          iconPath.replaceAll('assets/img/icons/', 'assets/icons/'),
           width: 15,
           height: 15,
           placeholderBuilder: (_) => const Icon(Icons.circle, color: Colors.white, size: 18),

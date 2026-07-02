@@ -1,4 +1,5 @@
 
+import '../../core/utils/custom_snackbar.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
@@ -2674,13 +2675,11 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
 
   void _snack(String message, {bool error = false}) {
     if (!mounted || message.isEmpty) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: error ? Colors.red.shade700 : Colors.green.shade700,
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
+    CustomSnackbar.show(
+          'Notification',
+          message,
+          isError: false,
+        );
   }
 
   bool _isOk(Map<String, dynamic> res) =>

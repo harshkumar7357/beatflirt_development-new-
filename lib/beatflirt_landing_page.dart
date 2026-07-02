@@ -1,14 +1,13 @@
-
-
-import 'dart:convert';
-
+import 'package:beatflirt/Api_services/api_service.dart';
+import 'package:beatflirt/model/landing_page_model.dart';
 import 'package:beatflirt/screens/login_page.dart';
 import 'package:beatflirt/screens/register_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
-import 'package:get/get.dart' hide StateNotifier, StateProvider;
-import 'package:http/http.dart' as http;
+
+import 'core/utils/custom_snackbar.dart';
+
 
 // ─────────────────────────────────────────────────────────────────────────────
 // COLORS
@@ -34,147 +33,7 @@ const double kSectionPadTop =
 const double kSectionPadBottom =
     0; // no bottom padding → next section's top is the only gap
 const double kCardGap = 12; // gap between stacked cards
-
 // ─────────────────────────────────────────────────────────────────────────────
-// API CONFIG  (reverse-engineered from the live beatflirtevent.com Angular app)
-// ─────────────────────────────────────────────────────────────────────────────
-class BeatFlirtApi {
-  static const String _base =
-      'https://crm.technoderivation.com/api/App/admin/user';
-  static const String newsletterUrl = '$_base/add_beatflirt_event_newsletter';
-  static const String queryUrl = '$_base/add_beatflirt_event_query';
-  static const String ipApiUrl = 'https://ipapi.co/json/';
-
-  static const String _tag = '[BeatFlirtApi]';
-
-  /// Subscribe an email to the newsletter.
-  /// Body: { "email": "..." }
-  static Future<bool> subscribeNewsletter(String email) async {
-    final body = jsonEncode({'email': email});
-    print('$_tag → POST $newsletterUrl');
-    print('$_tag   request body: $body');
-    try {
-      final res = await http.post(
-        Uri.parse(newsletterUrl),
-        headers: const {'Content-Type': 'application/json'},
-        body: body,
-      );
-      print('$_tag ← status: ${res.statusCode}');
-      print('$_tag   response body: ${res.body}');
-      final ok = _ok(res);
-      print('$_tag   subscribeNewsletter result: $ok');
-      return ok;
-    } catch (e, st) {
-      print('$_tag ✖ subscribeNewsletter error: $e');
-      print('$_tag   stacktrace: $st');
-      rethrow;
-    }
-  }
-
-  /// Send a booking / registration query.
-  /// NOTE: the backend field is literally spelled `coutry_code` (their typo).
-  static Future<bool> submitBooking({
-    required String name,
-    required String email,
-    required String countryCode, // e.g. "+91"
-    required String phone,
-    required String message,
-  }) async {
-    final body = jsonEncode({
-      'name': name,
-      'email': email,
-      'coutry_code': countryCode,
-      'phone': phone,
-      'message': message,
-    });
-    print('$_tag → POST $queryUrl');
-    print('$_tag   request body: $body');
-    try {
-      final res = await http.post(
-        Uri.parse(queryUrl),
-        headers: const {'Content-Type': 'application/json'},
-        body: body,
-      );
-      print('$_tag ← status: ${res.statusCode}');
-      print('$_tag   response body: ${res.body}');
-      final ok = _ok(res);
-      print('$_tag   submitBooking result: $ok');
-      return ok;
-    } catch (e, st) {
-      print('$_tag ✖ submitBooking error: $e');
-      print('$_tag   stacktrace: $st');
-      rethrow;
-    }
-  }
-
-  /// Auto-detect the visitor's dialing code (e.g. "+91"). Returns null on failure.
-  static Future<String?> detectCountryCode() async {
-    print('$_tag → GET $ipApiUrl');
-    try {
-      final res = await http.get(Uri.parse(ipApiUrl));
-      print('$_tag ← status: ${res.statusCode}');
-      print('$_tag   response body: ${res.body}');
-      if (res.statusCode == 200) {
-        final data = jsonDecode(res.body) as Map<String, dynamic>;
-        final code = data['country_calling_code'] as String?;
-        print('$_tag   detected country_calling_code: $code');
-        return code;
-      }
-      print('$_tag   detectCountryCode: non-200, returning null');
-    } catch (e, st) {
-      print('$_tag ✖ detectCountryCode error: $e');
-      print('$_tag   stacktrace: $st');
-    }
-    return null;
-  }
-
-  static bool _ok(http.Response res) {
-    if (res.statusCode < 200 || res.statusCode >= 300) {
-      print('$_tag   _ok: status ${res.statusCode} not 2xx → false');
-      return false;
-    }
-    try {
-      final decoded = jsonDecode(res.body);
-      if (decoded is Map && decoded['status'] != null) {
-        final ok = decoded['status'].toString() == '200';
-        print(
-          '$_tag   _ok: status field = ${decoded['status']} → $ok'
-          '${decoded['message'] != null ? " (message: ${decoded['message']})" : ""}',
-        );
-        return ok;
-      }
-    } catch (_) {
-      print('$_tag   _ok: non-JSON 2xx body → treating as success');
-    }
-    return true;
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// MODELS
-// ─────────────────────────────────────────────────────────────────────────────
-class PlanModel {
-  final String name, price, period, tag, fee;
-  final List<String> features, missing;
-  final Color color;
-  final bool popular;
-  const PlanModel({
-    required this.name,
-    required this.price,
-    required this.period,
-    required this.tag,
-    required this.fee,
-    required this.features,
-    required this.missing,
-    required this.color,
-    required this.popular,
-  });
-}
-
-class CountryCode {
-  final String name, code;
-  const CountryCode(this.name, this.code);
-}
 
 class RegistrationFormState {
   final String name, email, phone, message, countryCode;
@@ -231,6 +90,8 @@ final registrationFormProvider =
 class RegistrationFormNotifier extends StateNotifier<RegistrationFormState> {
   RegistrationFormNotifier() : super(const RegistrationFormState());
 
+  final _api = ApiService();
+
   void updateName(String v) => state = state.copyWith(name: v);
   void updateEmail(String v) => state = state.copyWith(email: v);
   void updatePhone(String v) => state = state.copyWith(phone: v);
@@ -240,7 +101,7 @@ class RegistrationFormNotifier extends StateNotifier<RegistrationFormState> {
 
   Future<void> autoDetectCountry() async {
     print('[Registration] autoDetectCountry: starting…');
-    final code = await BeatFlirtApi.detectCountryCode();
+    final code = await _api.detectCountryCode();
     if (code != null && kCountries.any((c) => c.code == code)) {
       print('[Registration] autoDetectCountry: applying $code');
       state = state.copyWith(countryCode: code);
@@ -262,7 +123,7 @@ class RegistrationFormNotifier extends StateNotifier<RegistrationFormState> {
     );
     state = state.copyWith(isLoading: true, error: null);
     try {
-      final ok = await BeatFlirtApi.submitBooking(
+      final ok = await _api.submitBooking(
         name: state.name.trim(),
         email: state.email.trim(),
         countryCode: state.countryCode,
@@ -668,7 +529,7 @@ class HeroSection extends StatelessWidget {
                 spacing: 16,
                 runSpacing: 12,
                 children: [
-                  GradientButton(label: 'Get Started', onTap: onGetStarted),
+                  // GradientButton(label: 'Get Started', onTap: onGetStarted),
                   OutlinedButton(
                     onPressed: () => _showDemoDialog(context),
                     style: OutlinedButton.styleFrom(
@@ -792,13 +653,11 @@ class AboutUsSection extends StatelessWidget {
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(20),
-            child: Image.network(
-              'https://beatflirtevent.com/assets/img/home/about.png',
+            child: Image.asset(
+              'assets/home/about.png',
               height: 220,
               width: double.infinity,
               fit: BoxFit.cover,
-              loadingBuilder: (c, child, p) =>
-                  p == null ? child : const _ImagePlaceholder(height: 220),
               errorBuilder: (c, e, s) => const _ImageError(height: 220),
             ),
           ),
@@ -841,28 +700,28 @@ class HowBeatFlirtWorksSection extends StatelessWidget {
         'title': 'Create Events',
         'desc':
             'Set up your event in minutes — add details, set capacity, ticket pricing, and publish instantly.',
-        'image': 'https://beatflirtevent.com/assets/img/home/feature/img1.jpg',
+        'image': 'assets/home/feature/img1.jpg',
         'onTap': onCreateEvents,
       },
       {
         'title': 'Accept Payments',
         'desc':
             'Collect payments seamlessly via Card, UPI, and multiple payment gateways with full security.',
-        'image': 'https://beatflirtevent.com/assets/img/home/feature/img2.jpg',
+        'image': 'assets/home/feature/img2.jpg',
         'onTap': onAcceptPayments,
       },
       {
         'title': 'Guest Management',
         'desc':
             'Manage guest lists, check-ins, VIP tables, and attendee data from one smart dashboard.',
-        'image': 'https://beatflirtevent.com/assets/img/home/feature/img3.jpg',
+        'image': 'assets/home/feature/img3.jpg',
         'onTap': onGuestManagement,
       },
       {
         'title': 'Track Revenue',
         'desc':
             'Monitor ticket sales, revenue, and attendance in real time with powerful analytics tools.',
-        'image': 'https://beatflirtevent.com/assets/img/home/feature/img4.jpg',
+        'image': 'assets/home/feature/img4.jpg',
         'onTap': onTrackRevenue,
       },
     ];
@@ -894,14 +753,11 @@ class HowBeatFlirtWorksSection extends StatelessWidget {
                     borderRadius: const BorderRadius.vertical(
                       top: Radius.circular(20),
                     ),
-                    child: Image.network(
+                    child: Image.asset(
                       step['image'] as String,
                       height: 160,
                       width: double.infinity,
                       fit: BoxFit.cover,
-                      loadingBuilder: (c, child, p) => p == null
-                          ? child
-                          : const _ImagePlaceholder(height: 160),
                       errorBuilder: (c, e, s) => const _ImageError(height: 160),
                     ),
                   ),
@@ -1477,29 +1333,29 @@ class PlanCard extends StatelessWidget {
               ),
             ),
           ],
-          const SizedBox(height: 20),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton(
-              onPressed: () {},
-              style: ElevatedButton.styleFrom(
-                backgroundColor: plan.color,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(30),
-                ),
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                elevation: 4,
-              ),
-              child: const Text(
-                'Get Started',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 15,
-                ),
-              ),
-            ),
-          ),
+          // const SizedBox(height: 20),
+          // SizedBox(
+          //   width: double.infinity,
+          //   child: ElevatedButton(
+          //     onPressed: () {},
+          //     style: ElevatedButton.styleFrom(
+          //       backgroundColor: plan.color,
+          //       shape: RoundedRectangleBorder(
+          //         borderRadius: BorderRadius.circular(30),
+          //       ),
+          //       padding: const EdgeInsets.symmetric(vertical: 14),
+          //       elevation: 4,
+          //     ),
+          //     child: const Text(
+          //       'Get Started',
+          //       style: TextStyle(
+          //         color: Colors.white,
+          //         fontWeight: FontWeight.bold,
+          //         fontSize: 15,
+          //       ),
+          //     ),
+          //   ),
+          // ),
         ],
       ),
     );
@@ -1635,9 +1491,10 @@ class _NewsletterSectionState extends ConsumerState<NewsletterSection> {
     }
     print('[Newsletter] _submit: email=${_emailCtrl.text.trim()}');
     ref.read(newsletterLoadingProvider.notifier).state = true;
+    final api = ApiService();
     bool ok;
     try {
-      ok = await BeatFlirtApi.subscribeNewsletter(_emailCtrl.text.trim());
+      ok = await api.subscribeNewsletter(_emailCtrl.text.trim());
     } catch (e) {
       print('[Newsletter] _submit: caught error → $e');
       ok = false;
@@ -1645,15 +1502,10 @@ class _NewsletterSectionState extends ConsumerState<NewsletterSection> {
     print('[Newsletter] _submit: ok=$ok');
     ref.read(newsletterLoadingProvider.notifier).state = false;
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        backgroundColor: ok ? kGreen : kRed,
-        content: Text(
-          ok
-              ? 'Subscribed to newsletter successfully!'
-              : 'Failed to subscribe. Please try again.',
-        ),
-      ),
+    CustomSnackbar.show(
+      ok ? 'Success' : 'Error',
+      ok ? 'Subscribed to newsletter successfully!' : 'Failed to subscribe. Please try again.',
+      isError: !ok,
     );
     if (ok) _emailCtrl.clear();
   }
@@ -1864,10 +1716,16 @@ class _RegistrationSectionState extends ConsumerState<RegistrationSection> {
     // surface API errors as a snackbar
     ref.listen(registrationFormProvider, (prev, next) {
       if (next.error != null && next.error != prev?.error) {
-        // ScaffoldMessenger.of(context).showSnackBar(
-        //   SnackBar(backgroundColor: kRed, content: Text(next.error!)),
-        // );
-        Get.snackbar('Error', next.error!, backgroundColor: kRed, colorText: Colors.white ,snackPosition: SnackPosition.TOP,duration: const Duration(seconds: 3));
+        CustomSnackbar.show(
+          'Notification',
+          next.error!,
+          isError: true,
+        );
+        CustomSnackbar.show(
+          'Error',
+          next.error!,
+          isError: true,
+        );
       }
     });
 

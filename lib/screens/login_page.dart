@@ -1,40 +1,23 @@
-import 'dart:convert';
 import 'dart:ui';
-
+import 'package:beatflirt/Api_services/api_service.dart';
 import 'package:beatflirt/core/services/auth_services.dart';
+import 'package:beatflirt/model/login_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:get/get.dart';
-import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
-
 import 'forgot_password_page.dart';
+import 'forgot_username_page.dart';
 import 'home_screen.dart';
 import 'register_page.dart';
+import '../beatflirt_landing_page.dart';
+import '../core/utils/custom_snackbar.dart';
 
-// ══════════════════════════════════════════════════════════════
-// STATE
-// ══════════════════════════════════════════════════════════════
-class LoginState {
-  final bool isLoading;
-  final bool obscurePassword;
-
-  const LoginState({this.isLoading = false, this.obscurePassword = true});
-
-  LoginState copyWith({bool? isLoading, bool? obscurePassword}) {
-    return LoginState(
-      isLoading: isLoading ?? this.isLoading,
-      obscurePassword: obscurePassword ?? this.obscurePassword,
-    );
-  }
-}
 
 // ══════════════════════════════════════════════════════════════
 // NOTIFIER
 // ══════════════════════════════════════════════════════════════
 class LoginNotifier extends Notifier<LoginState> {
-  // static const String _baseUrl = 'https://beatflirtevent.com';
-  static const String _baseUrl = 'https://app.beatflirtevent.com';
 
   @override
   LoginState build() => const LoginState();
@@ -50,26 +33,17 @@ class LoginNotifier extends Notifier<LoginState> {
     state = state.copyWith(isLoading: true);
 
     try {
-      // final uri = Uri.parse('$_baseUrl/api/App/auth/login');
-      final uri = Uri.parse('$_baseUrl/App/auth/login');
-
-      final response = await http.post(
-        uri,
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({'username': username, 'password': password}),
-      );
-
-      final body = jsonDecode(response.body) as Map<String, dynamic>;
+      final api = ApiService();
+      final body = await api.login(username: username, password: password);
       final apiStatus = body['status']?.toString() ?? '';
 
-      if (response.statusCode == 200 && apiStatus == '200') {
+      if (apiStatus == '200') {
         final data = body['data'] as Map<String, dynamic>? ?? {};
         final token = (data['token'] ?? '').toString().trim();
         final sign = (data['sign'] ?? '').toString().trim();
         final userId = (data['userid'] ?? '').toString();
         final email = (data['email'] ?? username).toString();
 
-        // ── NEW: Reject login if token is missing/empty ────
         if (token.isEmpty) {
           throw Exception('Login succeeded but no token was received.');
         }
@@ -89,14 +63,12 @@ class LoginNotifier extends Notifier<LoginState> {
           await prefs.setString('sign', sign);
         }
 
-        // Debug: confirm it was saved (remove after testing)
         final savedToken = await AuthService.getToken();
         debugPrint('🔑 Token saved: $savedToken');
 
         return (body['message']?.toString() ?? 'Login Successful', true);
       } else {
         throw Exception(body['message'] ?? 'Login failed');
-        // throw Exception('Login Failed');
       }
     } catch (e) {
       return (e.toString().replaceFirst('Exception: ', ''), false);
@@ -165,26 +137,18 @@ class _LoginPageState extends ConsumerState<LoginPage> {
 
     if (result.$2) {
       // ✅ Success → go to Home
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (_) => const HomePage()),
-      );
-      Get.snackbar(
+      Get.offAll(() => const HomePage());
+      CustomSnackbar.show(
         "Success",
         result.$1,
-        duration: const Duration(seconds: 2),
-        backgroundColor: Colors.green,
-        colorText: Colors.white,
+        isError: false,
       );
     } else {
       // ❌ Failed → show error
-      Get.snackbar(
+      CustomSnackbar.show(
         "Invalid Credential!",
         "Check Your Username/Email and Password",
-        // result.$1,
-        duration: const Duration(seconds: 2),
-        backgroundColor: Colors.red,
-        colorText: Colors.white,
+        isError: true,
       );
     }
   }
@@ -334,20 +298,29 @@ class _LoginPageState extends ConsumerState<LoginPage> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 // Logo
-                Image.asset(
-                  _logoImage,
-                  width: 125,
-                  fit: BoxFit.contain,
-                  errorBuilder: (_, __, ___) {
-                    return const Text(
-                      "Beat Flirt",
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 26,
-                        fontWeight: FontWeight.bold,
-                      ),
+                GestureDetector(
+                  onTap: () {
+                    Navigator.pushAndRemoveUntil(
+                      context,
+                      MaterialPageRoute(builder: (_) => const BeatFlirtLandingPage()),
+                      (route) => false,
                     );
                   },
+                  child: Image.asset(
+                    _logoImage,
+                    width: 125,
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, __, ___) {
+                      return const Text(
+                        "Beat Flirt",
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 26,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      );
+                    },
+                  ),
                 ),
 
                 const SizedBox(height: 22),
@@ -444,22 +417,54 @@ class _LoginPageState extends ConsumerState<LoginPage> {
 
                 const SizedBox(height: 10),
 
-                // ── Forgot Password ───────────────────────────
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton(
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => const ForgotPasswordPage(),
+                // ── Forgot Username & Password ───────────────────────────
+                SizedBox(
+                  width: double.infinity,
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8,
+                    runSpacing: 4,
+                    children: [
+                      TextButton(
+                        onPressed: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const ForgotUsernamePage(),
+                            ),
+                          );
+                        },
+                        style: TextButton.styleFrom(
+                          padding: EdgeInsets.zero,
+                          minimumSize: const Size(0, 36),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         ),
-                      );
-                    },
-                    child: const Text(
-                      "Forgot Password",
-                      style: TextStyle(color: Color(0xFFE8EAF0), fontSize: 13),
-                    ),
+                        child: const Text(
+                          "Forgot Username",
+                          style: TextStyle(color: Color(0xFFE8EAF0), fontSize: 13),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const ForgotPasswordPage(),
+                            ),
+                          );
+                        },
+                        style: TextButton.styleFrom(
+                          padding: EdgeInsets.zero,
+                          minimumSize: const Size(0, 36),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        child: const Text(
+                          "Forgot Password",
+                          style: TextStyle(color: Color(0xFFE8EAF0), fontSize: 13),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
 

@@ -351,8 +351,8 @@ class EventsListScreen extends ConsumerWidget {
             child: Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8)),
-              child: SvgPicture.network(
-                _webAsset('assets/img/icons/filter.svg'),
+              child: SvgPicture.asset(
+                'assets/icons/filter.svg',
                 width: 20,
                 height: 20,
                 placeholderBuilder: (_) => const Icon(Icons.filter_alt, size: 20, color: _maroon),

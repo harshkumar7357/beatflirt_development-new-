@@ -1,4 +1,5 @@
 
+import '../../core/utils/custom_snackbar.dart';
 import 'dart:convert';
 
 import 'package:beatflirt/single_user_profile_screen.dart';
@@ -559,12 +560,11 @@ class _ValidationPageState extends State<ValidationPage> {
   void _snack(String message, {bool error = false}) {
     if (!mounted) return;
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: error ? Colors.red.shade700 : Colors.green.shade700,
-      ),
-    );
+    CustomSnackbar.show(
+          'Notification',
+          message,
+          isError: false,
+        );
   }
 
   Future<void> _chat(ValidationUser user) async {
@@ -1023,8 +1023,8 @@ class _ValidationPageState extends State<ValidationPage> {
               color: Colors.white,
               borderRadius: BorderRadius.circular(8),
             ),
-            child: SvgPicture.network(
-              _webAsset('assets/img/icons/filter.svg'),
+            child: SvgPicture.asset(
+              'assets/icons/filter.svg',
               width: 20,
               height: 20,
               placeholderBuilder: (_) {
@@ -1116,7 +1116,7 @@ class _ValidationPageState extends State<ValidationPage> {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    user.age2.isNotEmpty
+                    (user.age2.isNotEmpty && user.age2 != '0')
                         ? 'Age ${user.age} | ${user.age2}'
                         : 'Age ${user.age}',
                     style: const TextStyle(
@@ -1305,43 +1305,29 @@ class _ValidationPageState extends State<ValidationPage> {
 
   Widget _genderIcons(ValidationUser user) {
     final icons = <String>[];
-
-    if (user.flag('couple_male_female_swingers')) {
-      icons.add('assets/img/icons/couple-logo.svg');
-    }
-    if (user.flag('couple_female_female_swingers')) {
-      icons.add('assets/img/icons/female-logo.svg');
-    }
-    if (user.flag('couple_male_male_swingers')) {
-      icons.add('assets/img/icons/male-logo.svg');
-    }
-    if (user.flag('couple_male_swingers')) {
-      icons.add('assets/img/icons/single-male.svg');
-    }
-    if (user.flag('couple_female_swingers')) {
-      icons.add('assets/img/icons/single-female.svg');
-    }
-    if (user.flag('couple_transgender_swingers')) {
-      icons.add('assets/img/icons/transgender-logo.svg');
-    }
+    if (user.flag('couple_male_female_swingers')) icons.add('assets/icons/couple-logo.svg');
+    if (user.flag('couple_female_female_swingers')) icons.add('assets/icons/female-logo.svg');
+    if (user.flag('couple_male_male_swingers')) icons.add('assets/icons/male-logo.svg');
+    if (user.flag('couple_male_swingers')) icons.add('assets/icons/single-male.svg');
+    if (user.flag('couple_female_swingers')) icons.add('assets/icons/single-female.svg');
+    if (user.flag('couple_transgender_swingers')) icons.add('assets/icons/transgender-logo.svg');
 
     if (icons.isEmpty) return const SizedBox(height: 20);
-
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
-      children: icons.map((path) {
-        return Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 3),
-          child: SvgPicture.network(
-            _webAsset(path),
-            width: 20,
-            height: 20,
-            placeholderBuilder: (_) {
-              return const SizedBox(width: 20, height: 20);
-            },
-          ),
-        );
-      }).toList(),
+      children: icons
+          .map(
+            (path) => Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 3),
+              child: SvgPicture.asset(
+                path,
+                width: 20,
+                height: 20,
+                placeholderBuilder: (_) => const SizedBox(width: 20, height: 20),
+              ),
+            ),
+          )
+          .toList(),
     );
   }
 

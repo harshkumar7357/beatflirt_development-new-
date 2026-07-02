@@ -1,18 +1,19 @@
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:beatflirt/Api_services/api_service.dart';
+import 'package:beatflirt/model/single_user_profile_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player/video_player.dart';
 import 'package:beatflirt/screens/drawer_pages/blocklist_page.dart';
+import 'core/utils/custom_snackbar.dart';
 
 const String _webBase = 'https://beatflirtevent.com/';
-const String _apiBase = 'https://app.beatflirtevent.com/App';
+// const String _apiBase = 'https://app.beatflirtevent.com/App';
 const String _apiAssetBase = 'https://app.beatflirtevent.com/assets/';
 
-String _webAsset(String path) => '$_webBase$path';
 
 String _resolveMediaUrl(String raw) {
   final value = raw.trim();
@@ -54,309 +55,6 @@ double? _d(dynamic value) {
   return double.tryParse(value.toString());
 }
 
-class BeatProfileApiException implements Exception {
-  BeatProfileApiException(this.message);
-  final String message;
-
-  @override
-  String toString() => message;
-}
-
-class BeatSingleProfileApi {
-  BeatSingleProfileApi({
-    required this.accessToken,
-    required this.accessSign,
-    http.Client? client,
-    this.baseUrl = _apiBase,
-  }) : _client = client ?? http.Client();
-
-  final String accessToken;
-  final String accessSign;
-  final String baseUrl;
-  final http.Client _client;
-
-  Map<String, String> get _headers {
-    final h = <String, String>{
-      'Content-Type': 'application/json; charset=UTF-8',
-      'Accept': 'application/json',
-    };
-    if (accessToken.isNotEmpty) {
-      h['Access-Token'] = accessToken;
-      h['access-token'] = accessToken;
-      h['Authorization'] = 'Bearer $accessToken';
-    }
-    if (accessSign.isNotEmpty) {
-      h['Access-Sign'] = accessSign;
-    }
-    return h;
-  }
-
-  Future<Map<String, dynamic>> _post(String path, [Map<String, dynamic>? body]) async {
-    final response = await _client.post(
-      Uri.parse('$baseUrl$path'),
-      headers: _headers,
-      body: jsonEncode(body ?? <String, dynamic>{}),
-    );
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw BeatProfileApiException('HTTP ${response.statusCode}: ${response.reasonPhrase ?? 'Request failed'}');
-    }
-    final decoded = jsonDecode(response.body);
-    if (decoded is Map<String, dynamic>) return decoded;
-    throw BeatProfileApiException('Unexpected API response');
-  }
-
-  Future<bool> checkUserBlocked({required String profileUserId, required String loginUserId}) async {
-    final json = await _post('/profile/check_user_blocked', {
-      'profile_user_id': profileUserId,
-      'login_user_id': loginUserId,
-    });
-    return _okStatus(json['status']) && json['data']?.toString() == '1';
-  }
-
-  Future<SingleUserProfile> getProfile(String userId) async {
-    final json = await _post('/profile/signle_user_profile', {'user_id': userId});
-    if (_okStatus(json['status'])) {
-      return SingleUserProfile(Map<String, dynamic>.from(json['data'] as Map));
-    }
-    throw BeatProfileApiException(_s(json['message'], 'Unable to load profile'));
-  }
-
-  Future<List<ProfileImage>> getProfileImages(String userId) async {
-    final json = await _post('/profile/signle_user_profile_image', {'user_id': userId});
-    if (!_okStatus(json['status'])) return <ProfileImage>[];
-    final data = json['data'];
-    if (data is! List) return <ProfileImage>[];
-    return data.whereType<Map>().map((e) => ProfileImage(Map<String, dynamic>.from(e))).toList();
-  }
-
-  Future<List<ProfileAlbum>> getAlbums(String userId) async {
-    final json = await _post('/profile/get_all_album', {'user_id': userId});
-    if (!_okStatus(json['status'])) return <ProfileAlbum>[];
-    final data = json['data'];
-    if (data is! List) return <ProfileAlbum>[];
-    return data.whereType<Map>().map((e) => ProfileAlbum(Map<String, dynamic>.from(e))).toList();
-  }
-
-  Future<List<ProfileVideo>> getApprovedVideos(String userId) async {
-    final json = await _post('/profile/signle_user_profile_approve_video', {'user_id': userId});
-    if (!_okStatus(json['status'])) return <ProfileVideo>[];
-    final data = json['data'];
-    if (data is! List) return <ProfileVideo>[];
-    return data.whereType<Map>().map((e) => ProfileVideo(Map<String, dynamic>.from(e))).toList();
-  }
-
-  Future<List<AlbumMedia>> getAlbumMedia({required String albumId, required String userId}) async {
-    final json = await _post('/profile/get_album_image', {
-      'album_id': albumId,
-      'user_id': userId,
-    });
-    if (!_okStatus(json['status'])) return <AlbumMedia>[];
-    final data = json['data'];
-    if (data is! List) return <AlbumMedia>[];
-    return data.whereType<Map>().map((e) => AlbumMedia(Map<String, dynamic>.from(e))).toList();
-  }
-
-  Future<void> insertWhoIViewed({required String loginUserId, required String profileUserId}) async {
-    await _post('/profile/who_i_viewed_insert', {
-      'login_user_id': loginUserId,
-      'profile_user_id': profileUserId,
-    });
-  }
-
-  Future<ProfileInteractionState> getInteractionState({required String profileUserId, required String loginUserId}) async {
-    Future<Map<String, dynamic>> call(String path) => _post(path, {
-          'recieved_id': profileUserId,
-          'login_user_id': loginUserId,
-        });
-
-    final friend = await call('/profile/view_friend_request');
-    final like = await call('/profile/view_like_request');
-    final validate = await call('/profile/view_validate_request');
-    final remember = await call('/profile/view_remember_request');
-    final notes = await call('/profile/view_notes_request');
-
-    return ProfileInteractionState(
-      friendCount: _count(friend),
-      friendStatus: _requestStatus(friend),
-      likeCount: _count(like),
-      likeStatus: _requestStatus(like),
-      validateCount: _count(validate),
-      validateStatus: _requestStatus(validate),
-      rememberCount: _count(remember),
-      rememberStatus: _requestStatus(remember),
-      notesCount: _count(notes),
-      notesStatus: _requestStatus(notes),
-    );
-  }
-
-  static int _count(Map<String, dynamic> json) {
-    if (!_okStatus(json['status']) || json['data'] is! Map) return 0;
-    return _i((json['data'] as Map)['all_request_count']);
-  }
-
-  static String _requestStatus(Map<String, dynamic> json) {
-    if (!_okStatus(json['status']) || json['data'] is! Map) return '';
-    return _s((json['data'] as Map)['request_status']);
-  }
-
-  Future<String> sendFriendRequest({required String senderId, required String receivedId}) {
-    return _action('/profile/send_friend_request', {
-      'sendor_id': senderId,
-      'recieved_id': receivedId,
-    });
-  }
-
-  Future<String> sendLike({required String senderId, required String receivedId, required String status}) {
-    return _action('/profile/send_like', {
-      'sendor_id': senderId,
-      'recieved_id': receivedId,
-      'status': status,
-    });
-  }
-
-  Future<String> sendValidate({required String senderId, required String receivedId, required String message}) {
-    return _action('/profile/send_validate', {
-      'sendor_id': senderId,
-      'recieved_id': receivedId,
-      'message': message,
-    });
-  }
-
-  Future<String> deleteValidate({required String senderId, required String receivedId}) {
-    return _action('/profile/delete_validate', {
-      'sendor_id': senderId,
-      'recieved_id': receivedId,
-    });
-  }
-
-  Future<String> sendRemember({required String senderId, required String receivedId}) {
-    return _action('/profile/send_remember', {
-      'sendor_id': senderId,
-      'recieved_id': receivedId,
-    });
-  }
-
-  Future<String> sendNotes({required String senderId, required String receivedId, required String message}) {
-    return _action('/profile/send_notes', {
-      'sendor_id': senderId,
-      'recieved_id': receivedId,
-      'message': message,
-    });
-  }
-
-  Future<String?> viewSentNotes({required String senderId, required String receivedId}) async {
-    final json = await _post('/profile/view_send_notes', {
-      'sendor_id': senderId,
-      'recieved_id': receivedId,
-    });
-    if (_okStatus(json['status']) && json['data'] is Map) {
-      return _s((json['data'] as Map)['message']);
-    }
-    return null;
-  }
-
-  Future<String> sendBlock({required String senderId, required String receivedId}) {
-    return _action('/profile/send_block', {
-      'sendor_id': senderId,
-      'recieved_id': receivedId,
-    });
-  }
-
-  Future<String> _action(String path, Map<String, dynamic> body) async {
-    final json = await _post(path, body);
-    final message = _s(json['message'], _okStatus(json['status']) ? 'Success' : 'Request failed');
-    if (!_okStatus(json['status'])) throw BeatProfileApiException(message);
-    return message;
-  }
-}
-
-class SingleUserProfile {
-  SingleUserProfile(this.raw);
-
-  final Map<String, dynamic> raw;
-
-  String get id => _s(raw['id']);
-  String get username => _s(raw['username']);
-  String get genderProfileType => _s(raw['gender_profile_type'], 'Couple');
-  String get address => _s(raw['address']);
-  String get address1 => _s(raw['address_1']);
-  String get distanceUnit => _s(raw['distance'], 'Km');
-  String get text => _s(raw['text']);
-  String get comment => _s(raw['comment']);
-
-  String get firstAge => _s(raw['person1_age'], _s(raw['age'], '0'));
-  String get secondAge => _s(raw['person2_age'], _s(raw['age2']));
-
-  String get displayAgeLine {
-    if (secondAge.isNotEmpty) return '$firstAge | $secondAge Years';
-    return '$firstAge Years';
-  }
-
-  String value(String key, [String fallback = 'Im not comfortable sharing that']) => _s(raw[key], fallback);
-  String valueWithType(String key, String typeKey) {
-    final base = value(key);
-    final unit = _s(raw[typeKey]);
-    return unit.isEmpty || base == 'Im not comfortable sharing that' ? base : '$base $unit';
-  }
-
-  bool flag(String key) => raw[key]?.toString() == '1';
-}
-
-class ProfileImage {
-  ProfileImage(this.raw);
-  final Map<String, dynamic> raw;
-  String get profileImage => _s(raw['profile_image']);
-}
-
-class ProfileAlbum {
-  ProfileAlbum(this.raw);
-  final Map<String, dynamic> raw;
-  String get id => _s(raw['id']);
-  String get name => _s(raw['album_name']);
-  String get image => _s(raw['image']);
-}
-
-class AlbumMedia {
-  AlbumMedia(this.raw);
-  final Map<String, dynamic> raw;
-  bool get isImage => raw['image_status']?.toString() == '1';
-  bool get isVideo => raw['video_status']?.toString() == '1';
-  String get image => _s(raw['image']);
-  String get video => _s(raw['video']);
-}
-
-class ProfileVideo {
-  ProfileVideo(this.raw);
-  final Map<String, dynamic> raw;
-  String get profileVideo => _s(raw['profile_video']);
-}
-
-class ProfileInteractionState {
-  const ProfileInteractionState({
-    this.friendCount = 0,
-    this.friendStatus = '',
-    this.likeCount = 0,
-    this.likeStatus = '',
-    this.validateCount = 0,
-    this.validateStatus = '',
-    this.rememberCount = 0,
-    this.rememberStatus = '',
-    this.notesCount = 0,
-    this.notesStatus = '',
-  });
-
-  final int friendCount;
-  final String friendStatus;
-  final int likeCount;
-  final String likeStatus;
-  final int validateCount;
-  final String validateStatus;
-  final int rememberCount;
-  final String rememberStatus;
-  final int notesCount;
-  final String notesStatus;
-}
-
 class BeatSingleUserProfileScreen extends StatefulWidget {
   const BeatSingleUserProfileScreen({
     super.key,
@@ -376,7 +74,7 @@ class BeatSingleUserProfileScreen extends StatefulWidget {
 
   /// If api is not passed, this screen reads Access-Token, Access-Sign and user-id
   /// from SharedPreferences, same keys used by the Angular website session storage.
-  final BeatSingleProfileApi? api;
+  final ApiService? api;
   final String? accessToken;
   final String? accessSign;
   final String? loginUserId;
@@ -394,7 +92,9 @@ class _BeatSingleUserProfileScreenState extends State<BeatSingleUserProfileScree
   static const Color _pink = Color(0xFFE91E63);
   static const Color _optionPanelColor = Color(0xFF3F0628);
 
-  BeatSingleProfileApi? _api;
+  ApiService? _api;
+  String _accessToken = '';
+  String _accessSign = '';
   String _userId = '';
   String _loginUserId = '';
 
@@ -441,13 +141,11 @@ class _BeatSingleUserProfileScreenState extends State<BeatSingleUserProfileScree
           '';
 
       _userId = widget.userId ?? _decodeUserId(widget.encodedUserId ?? '');
-      if (_userId.isEmpty) throw BeatProfileApiException('Missing profile user id');
+      if (_userId.isEmpty) throw ApiException(message: 'Missing profile user id');
 
-      _api = widget.api ??
-          BeatSingleProfileApi(
-            accessToken: token,
-            accessSign: sign,
-          );
+      _accessToken = token;
+      _accessSign = sign;
+      _api = widget.api ?? ApiService();
       await _load();
     } catch (e) {
       if (!mounted) return;
@@ -466,17 +164,48 @@ class _BeatSingleUserProfileScreenState extends State<BeatSingleUserProfileScree
       _error = null;
     });
     try {
-      final blocked = await api.checkUserBlocked(profileUserId: _userId, loginUserId: _loginUserId);
-      final profile = await api.getProfile(_userId);
-      final images = await api.getProfileImages(_userId);
-      final albums = await api.getAlbums(_userId);
-      final videos = await api.getApprovedVideos(_userId);
+      final blocked = await api.checkUserBlocked(
+        token: _accessToken,
+        sign: _accessSign,
+        profileUserId: _userId,
+        loginUserId: _loginUserId,
+      );
+      final profile = await api.getSingleUserProfileDetail(
+        token: _accessToken,
+        sign: _accessSign,
+        userId: _userId,
+      );
+      final images = await api.getProfileImages(
+        token: _accessToken,
+        sign: _accessSign,
+        userId: _userId,
+      );
+      final albums = await api.getAlbums(
+        token: _accessToken,
+        sign: _accessSign,
+        userId: _userId,
+      );
+      final videos = await api.getApprovedVideos(
+        token: _accessToken,
+        sign: _accessSign,
+        userId: _userId,
+      );
       var interaction = const ProfileInteractionState();
       if (_userId != _loginUserId) {
         try {
-          await api.insertWhoIViewed(loginUserId: _loginUserId, profileUserId: _userId);
+          await api.insertWhoIViewed(
+            token: _accessToken,
+            sign: _accessSign,
+            loginUserId: _loginUserId,
+            profileUserId: _userId,
+          );
         } catch (_) {}
-        interaction = await api.getInteractionState(profileUserId: _userId, loginUserId: _loginUserId);
+        interaction = await api.getInteractionState(
+          token: _accessToken,
+          sign: _accessSign,
+          profileUserId: _userId,
+          loginUserId: _loginUserId,
+        );
       }
 
       if (!mounted) return;
@@ -518,22 +247,26 @@ class _BeatSingleUserProfileScreenState extends State<BeatSingleUserProfileScree
 
   void _snack(String message, {bool error = false}) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: error ? Colors.red.shade700 : Colors.green.shade700,
-      ),
+    CustomSnackbar.show(
+      error ? 'Error' : 'Notification',
+      message,
+      isError: error,
     );
   }
 
-  Future<void> _runAction(Future<String> Function(BeatSingleProfileApi api) action) async {
+  Future<void> _runAction(Future<String> Function(ApiService api) action) async {
     final api = _api;
     if (api == null) return;
     setState(() => _busy = true);
     try {
       final message = await action(api);
       _snack(message);
-      _interaction = await api.getInteractionState(profileUserId: _userId, loginUserId: _loginUserId);
+      _interaction = await api.getInteractionState(
+        token: _accessToken,
+        sign: _accessSign,
+        profileUserId: _userId,
+        loginUserId: _loginUserId,
+      );
       if (mounted) setState(() {});
     } catch (e) {
       _snack(e.toString(), error: true);
@@ -545,16 +278,32 @@ class _BeatSingleUserProfileScreenState extends State<BeatSingleUserProfileScree
   void _handleFriendAction() {
     final status = _interaction.friendStatus;
     if (status == 'accepted') return;
-    _runAction((api) => api.sendFriendRequest(senderId: _loginUserId, receivedId: _userId));
+    _runAction((api) => api.sendFriendRequest(
+          token: _accessToken,
+          sign: _accessSign,
+          senderId: _loginUserId,
+          receivedId: _userId,
+        ));
   }
 
   void _handleLikeAction() {
     final status = _interaction.likeStatus == 'Like' ? '1' : '0';
-    _runAction((api) => api.sendLike(senderId: _loginUserId, receivedId: _userId, status: status));
+    _runAction((api) => api.sendLike(
+          token: _accessToken,
+          sign: _accessSign,
+          senderId: _loginUserId,
+          receivedId: _userId,
+          status: status,
+        ));
   }
 
   void _handleRememberAction() {
-    _runAction((api) => api.sendRemember(senderId: _loginUserId, receivedId: _userId));
+    _runAction((api) => api.sendRemember(
+          token: _accessToken,
+          sign: _accessSign,
+          senderId: _loginUserId,
+          receivedId: _userId,
+        ));
   }
 
   Future<void> _showValidateDialog() async {
@@ -565,7 +314,13 @@ class _BeatSingleUserProfileScreenState extends State<BeatSingleUserProfileScree
       builder: (context) => _TextInputDialog(title: 'Validation', initialText: initialText),
     );
     if (result != null) {
-      _runAction((api) => api.sendValidate(senderId: _loginUserId, receivedId: _userId, message: result));
+      _runAction((api) => api.sendValidate(
+            token: _accessToken,
+            sign: _accessSign,
+            senderId: _loginUserId,
+            receivedId: _userId,
+            message: result,
+          ));
     }
   }
 
@@ -576,7 +331,13 @@ class _BeatSingleUserProfileScreenState extends State<BeatSingleUserProfileScree
       builder: (context) => _TextInputDialog(title: 'Notes', initialText: initialText),
     );
     if (result != null) {
-      _runAction((api) => api.sendNotes(senderId: _loginUserId, receivedId: _userId, message: result));
+      _runAction((api) => api.sendNotes(
+            token: _accessToken,
+            sign: _accessSign,
+            senderId: _loginUserId,
+            receivedId: _userId,
+            message: result,
+          ));
     }
   }
 
@@ -600,7 +361,12 @@ class _BeatSingleUserProfileScreenState extends State<BeatSingleUserProfileScree
       ),
     );
     if (ok == true) {
-      _runAction((api) => api.sendBlock(senderId: _loginUserId, receivedId: _userId));
+      _runAction((api) => api.sendBlock(
+            token: _accessToken,
+            sign: _accessSign,
+            senderId: _loginUserId,
+            receivedId: _userId,
+          ));
       widget.onOpenBlockedList?.call();
     }
   }
@@ -884,45 +650,53 @@ class _BeatSingleUserProfileScreenState extends State<BeatSingleUserProfileScree
   }
 
   Widget _bottomInfo(SingleUserProfile profile) {
+    final showSwingers = _hasAny(profile, const [
+      'couple_male_female_swingers',
+      'couple_female_female_swingers',
+      'couple_male_male_swingers',
+      'couple_male_swingers',
+      'couple_female_swingers',
+      'couple_transgender_swingers',
+    ]);
+    final showHookups = _hasAny(profile, const [
+      'couple_male_female_hookup_meetup',
+      'couple_female_female_hookup_meetup',
+      'couple_male_male_hookup_meetup',
+      'couple_male_hookup_meetup',
+      'couple_female_hookup_meetup',
+      'couple_transgender_hookup_meetup',
+    ]);
+    final showBio = profile.text.isNotEmpty || profile.comment.isNotEmpty;
+
+    if (!showSwingers && !showHookups && !showBio) {
+      return const SizedBox.shrink();
+    }
+
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (_hasAny(profile, const [
-            'couple_male_female_swingers',
-            'couple_female_female_swingers',
-            'couple_male_male_swingers',
-            'couple_male_swingers',
-            'couple_female_swingers',
-            'couple_transgender_swingers',
-          ]))
+          if (showSwingers)
             _interestBlock(profile, 'Swingers', const {
-              'couple_male_female_swingers': 'assets/img/icon/female-male.png',
-              'couple_female_female_swingers': 'assets/img/icon/female-female.png',
-              'couple_male_male_swingers': 'assets/img/icon/male-male.png',
-              'couple_male_swingers': 'assets/img/icon/male.png',
-              'couple_female_swingers': 'assets/img/icon/female.png',
-              'couple_transgender_swingers': 'assets/img/icon/transgender.png',
+              'couple_male_female_swingers': 'assets/icons/couple-logo.svg',
+              'couple_female_female_swingers': 'assets/icons/female-logo.svg',
+              'couple_male_male_swingers': 'assets/icons/male-logo.svg',
+              'couple_male_swingers': 'assets/icons/single-male.svg',
+              'couple_female_swingers': 'assets/icons/single-female.svg',
+              'couple_transgender_swingers': 'assets/icons/transgender-logo.svg',
             }),
-          if (_hasAny(profile, const [
-            'couple_male_female_hookup_meetup',
-            'couple_female_female_hookup_meetup',
-            'couple_male_male_hookup_meetup',
-            'couple_male_hookup_meetup',
-            'couple_female_hookup_meetup',
-            'couple_transgender_hookup_meetup',
-          ]))
+          if (showHookups)
             _interestBlock(profile, 'HookUps/Meetups', const {
-              'couple_male_female_hookup_meetup': 'assets/img/icon/female-male.png',
-              'couple_female_female_hookup_meetup': 'assets/img/icon/female-female.png',
-              'couple_male_male_hookup_meetup': 'assets/img/icon/male-male.png',
-              'couple_male_hookup_meetup': 'assets/img/icon/male.png',
-              'couple_female_hookup_meetup': 'assets/img/icon/female.png',
-              'couple_transgender_hookup_meetup': 'assets/img/icon/transgender.png',
+              'couple_male_female_hookup_meetup': 'assets/icons/couple-logo.svg',
+              'couple_female_female_hookup_meetup': 'assets/icons/female-logo.svg',
+              'couple_male_male_hookup_meetup': 'assets/icons/male-logo.svg',
+              'couple_male_hookup_meetup': 'assets/icons/single-male.svg',
+              'couple_female_hookup_meetup': 'assets/icons/single-female.svg',
+              'couple_transgender_hookup_meetup': 'assets/icons/transgender-logo.svg',
             }),
-          if (profile.text.isNotEmpty || profile.comment.isNotEmpty) ...[
+          if (showBio) ...[
             const Text('Bio', style: TextStyle(color: Colors.black, fontSize: 24, fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
             Text('${profile.text}\n${profile.comment}'.trim(), style: const TextStyle(color: Colors.black87, fontSize: 13, height: 1.35)),
@@ -947,7 +721,12 @@ class _BeatSingleUserProfileScreenState extends State<BeatSingleUserProfileScree
             runSpacing: 8,
             children: flags.entries
                 .where((entry) => profile.flag(entry.key))
-                .map((entry) => Image.network(_webAsset(entry.value), width: 24, height: 24, errorBuilder: (_, __, ___) => const SizedBox()))
+                .map((entry) => SvgPicture.asset(
+                      entry.value,
+                      width: 24,
+                      height: 24,
+                      placeholderBuilder: (_) => const SizedBox(width: 24, height: 24),
+                    ))
                 .toList(),
           ),
         ],
@@ -985,33 +764,17 @@ class _BeatSingleUserProfileScreenState extends State<BeatSingleUserProfileScree
     addDetail('Ethnic Background', 'ethnic_background');
     addDetail('Piercings', 'piercings');
     addDetail('Intelligence as importance', 'intelligence_importance');
-    addDetail('Looks are Important', 'looks_important');
     addDetail('Relationship Orientation', 'relationship_orientation');
     addDetail('Circumcised', 'circumcised');
     addDetail('Sexuality', 'sexuality');
 
-    bool isMeaningful(String? val) {
-      if (val == null) return false;
-      final clean = val.trim().toLowerCase();
-      if (clean.isEmpty) return false;
-      if (clean.contains('not comfortable sharing') || clean == 'n/a' || clean == 'null') return false;
-      return true;
-    }
-
-    final filteredDetails = details.where((item) {
-      if (isCouple) {
-        return isMeaningful(item.value) || isMeaningful(item.value2);
-      } else {
-        return isMeaningful(item.value);
-      }
-    }).toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _agePill(profile),
         const SizedBox(height: 14),
-        ...filteredDetails.map((item) => _detailRow(profile, item)),
+        ...details.map((item) => _detailRow(profile, item)),
         const SizedBox(height: 18),
         _mediaButtons(),
       ],
@@ -1136,7 +899,7 @@ class _BeatSingleUserProfileScreenState extends State<BeatSingleUserProfileScree
     final secondGender = genders.length > 1 ? genders[1] : '';
 
     Widget buildPersonValue(String value, String gender) {
-      final isUnshared = value.trim().toLowerCase().contains('not comfortable sharing') || value.trim().isEmpty;
+      final isUnshared = value.trim().toLowerCase().contains('not comfortable sharing') || value.trim().isEmpty || value.trim().toLowerCase() == 'null' || value.trim().toLowerCase() == 'n/a';
       return Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -1144,7 +907,7 @@ class _BeatSingleUserProfileScreenState extends State<BeatSingleUserProfileScree
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              isUnshared ? 'N/A' : value,
+              isUnshared ? 'Im not comfortable sharing that' : value,
               style: TextStyle(
                 color: isUnshared ? Colors.black54 : Colors.black,
                 fontSize: 13,
@@ -1188,13 +951,15 @@ class _BeatSingleUserProfileScreenState extends State<BeatSingleUserProfileScree
               children: [
                 Expanded(child: buildPersonValue(item.value, firstGender)),
                 const SizedBox(width: 12),
-                Expanded(child: buildPersonValue(item.value2 ?? 'N/A', secondGender)),
+                Expanded(child: buildPersonValue(item.value2 ?? '', secondGender)),
               ],
             ),
           ],
         ),
       );
     }
+
+    final isSingleUnshared = item.value.trim().toLowerCase().contains("I'm not comfortable sharing that") || item.value.trim().isEmpty || item.value.trim().toLowerCase() == 'null' || item.value.trim().toLowerCase() == 'n/a';
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -1230,8 +995,12 @@ class _BeatSingleUserProfileScreenState extends State<BeatSingleUserProfileScree
           Expanded(
             flex: 5,
             child: Text(
-              item.value,
-              style: const TextStyle(color: Colors.black, fontSize: 13, fontWeight: FontWeight.w700),
+              isSingleUnshared ? 'Im not comfortable sharing that' : item.value,
+              style: TextStyle(
+                color: isSingleUnshared ? Colors.black54 : Colors.black,
+                fontSize: 13,
+                fontWeight: isSingleUnshared ? FontWeight.w500 : FontWeight.w700,
+              ),
             ),
           ),
         ],
@@ -1255,8 +1024,8 @@ class _BeatSingleUserProfileScreenState extends State<BeatSingleUserProfileScree
       alignment: Alignment.center,
       child: asset == null
           ? const SizedBox.shrink()
-          : SvgPicture.network(
-              _webAsset(asset),
+          : SvgPicture.asset(
+              asset,
               width: 18,
               height: 18,
               placeholderBuilder: (_) => const SizedBox(width: 18, height: 18),
@@ -1265,9 +1034,9 @@ class _BeatSingleUserProfileScreenState extends State<BeatSingleUserProfileScree
   }
 
   String? _genderAsset(String gender) {
-    if (gender == 'Female') return 'assets/img/icons/female.svg';
-    if (gender == 'Male') return 'assets/img/icons/male.svg';
-    if (gender == 'Transgender') return 'assets/img/icons/transgender.svg';
+    if (gender == 'Female') return 'assets/icons/female.svg';
+    if (gender == 'Male') return 'assets/icons/male.svg';
+    if (gender == 'Transgender') return 'assets/icons/transgender.svg';
     return null;
   }
 
@@ -1391,7 +1160,12 @@ class _BeatSingleUserProfileScreenState extends State<BeatSingleUserProfileScree
     if (api == null) return;
     setState(() => _busy = true);
     try {
-      final media = await api.getAlbumMedia(albumId: album.id, userId: _userId);
+      final media = await api.getAlbumMedia(
+        token: _accessToken,
+        sign: _accessSign,
+        albumId: album.id,
+        userId: _userId,
+      );
       if (!mounted) return;
       if (media.isEmpty) {
         _snack('No Record Found.....', error: true);

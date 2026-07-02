@@ -4,11 +4,13 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:geocoding/geocoding.dart';
-import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player/video_player.dart';
+import 'package:beatflirt/Api_services/api_service.dart';
+import 'package:beatflirt/model/friend_model.dart';
 import '../../single_user_profile_screen.dart';
 import 'upgrade_page.dart';
+import '../../core/utils/custom_snackbar.dart';
 
 const String _webBase = 'https://beatflirtevent.com/';
 const String _apiBase = 'https://app.beatflirtevent.com/App';
@@ -31,277 +33,6 @@ String _btoa(String value) => base64Encode(utf8.encode(value));
 
 bool _okStatus(dynamic status) => status?.toString() == '200';
 
-String _string(dynamic value, [String fallback = '']) {
-  if (value == null) return fallback;
-  final s = value.toString();
-  return s.isEmpty ? fallback : s;
-}
-
-int _int(dynamic value, [int fallback = 0]) {
-  if (value == null) return fallback;
-  if (value is int) return value;
-  return int.tryParse(value.toString()) ?? fallback;
-}
-
-class BeatApiException implements Exception {
-  BeatApiException(this.message);
-  final String message;
-
-  @override
-  String toString() => message;
-}
-
-class BeatFriendApi {
-  BeatFriendApi({
-    required this.accessToken,
-    required this.accessSign,
-    http.Client? client,
-    this.baseUrl = _apiBase,
-  }) : _client = client ?? http.Client();
-
-  final String accessToken;
-  final String accessSign;
-  final String baseUrl;
-  final http.Client _client;
-
-  Map<String, String> get _headers {
-    final h = <String, String>{
-      'Content-Type': 'application/json; charset=UTF-8',
-      'Accept': 'application/json',
-    };
-    if (accessToken.isNotEmpty) {
-      h['Access-Token'] = accessToken;
-      h['access-token'] = accessToken;
-      h['Authorization'] = 'Bearer $accessToken';
-    }
-    if (accessSign.isNotEmpty) {
-      h['Access-Sign'] = accessSign;
-    }
-    return h;
-  }
-
-  Future<Map<String, dynamic>> _get(String path) async {
-    final response = await _client.get(Uri.parse('$baseUrl$path'), headers: _headers);
-    return _decode(response);
-  }
-
-  Future<Map<String, dynamic>> _post(String path, [Map<String, dynamic>? body]) async {
-    final response = await _client.post(
-      Uri.parse('$baseUrl$path'),
-      headers: _headers,
-      body: jsonEncode(body ?? <String, dynamic>{}),
-    );
-    return _decode(response);
-  }
-
-  Map<String, dynamic> _decode(http.Response response) {
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw BeatApiException('HTTP ${response.statusCode}: ${response.reasonPhrase ?? 'Request failed'}');
-    }
-    final decoded = jsonDecode(response.body);
-    if (decoded is Map<String, dynamic>) return decoded;
-    throw BeatApiException('Unexpected API response');
-  }
-
-  /// Website API: POST /feed/get_all_friend_request
-  Future<List<FriendUser>> getAllFriendRequest(FriendFilter filter) async {
-    final json = await _post('/feed/get_all_friend_request', filter.toJson());
-    if (_okStatus(json['status'])) {
-      final data = json['data'];
-      if (data is List) return data.map((e) => FriendUser.fromJson(Map<String, dynamic>.from(e))).toList();
-      return <FriendUser>[];
-    }
-
-    final message = _string(json['message']);
-    if (message.toLowerCase().contains('token')) {
-      throw BeatApiException(message);
-    }
-    return <FriendUser>[];
-  }
-
-  /// Website API: POST /feed/accept_friend_request
-  /// status: "1" = Accept, "2" = Decline
-  Future<String> acceptFriendRequest({required String senderId, required String status}) async {
-    final json = await _post('/feed/accept_friend_request', {
-      'sendor_id': senderId,
-      'status': status,
-    });
-    final message = _string(json['message'], _okStatus(json['status']) ? 'Success' : 'Request failed');
-    if (!_okStatus(json['status'])) throw BeatApiException(message);
-    return message;
-  }
-
-  /// Website API: POST /user/create_chat_room
-  Future<void> createChatRoom({
-    required String fromUser,
-    required String toUser,
-    required String lastLogin,
-  }) async {
-    final json = await _post('/user/create_chat_room', {
-      'from_user': fromUser,
-      'to_user': toUser,
-      'last_login': lastLogin,
-    });
-    if (!_okStatus(json['status']) && _string(json['message']).toLowerCase().contains('token')) {
-      throw BeatApiException(_string(json['message'], 'Unable to create chat room'));
-    }
-  }
-
-  /// Common layout API used by the web header before opening this page.
-  /// It returns membership_expire; the Angular code stores it as `membership`.
-  Future<String?> checkLoginUserMembership() async {
-    final json = await _post('/user/check_login_user_membership');
-    return json['membership_expire']?.toString();
-  }
-
-  /// Optional common layout count API, included because the web shell calls it.
-  Future<Map<String, dynamic>> notificationAllCount() => _get('/notification/all_count');
-}
-
-class FriendFilter {
-  const FriendFilter({
-    this.type = 'all',
-    this.searchKeyword = '',
-    this.locationText = '',
-    this.lat = '0',
-    this.lng = '0',
-    this.city = '0',
-    this.profileTypeArray = const <String>[],
-  });
-
-  final String type; // send, pending, denied, latest, all
-  final String searchKeyword;
-  final String locationText;
-  final String lat;
-  final String lng;
-  final String city;
-  final List<String> profileTypeArray; // Couple, Female, Male, Transgender
-
-  FriendFilter copyWith({
-    String? type,
-    String? searchKeyword,
-    String? locationText,
-    String? lat,
-    String? lng,
-    String? city,
-    List<String>? profileTypeArray,
-  }) {
-    return FriendFilter(
-      type: type ?? this.type,
-      searchKeyword: searchKeyword ?? this.searchKeyword,
-      locationText: locationText ?? this.locationText,
-      lat: lat ?? this.lat,
-      lng: lng ?? this.lng,
-      city: city ?? this.city,
-      profileTypeArray: profileTypeArray ?? this.profileTypeArray,
-    );
-  }
-
-  Map<String, dynamic> toJson() => {
-        'type': type,
-        // Initial Angular request sends search_keyword; filter submit sends keyword.
-        // Sending both keeps the screen compatible with the current backend.
-        'search_keyword': searchKeyword,
-        'keyword': searchKeyword,
-        'lat': lat,
-        'lng': lng,
-        'city': city,
-        'profileTypeArray': profileTypeArray,
-      };
-}
-
-class FriendUserImage {
-  FriendUserImage({required this.profileImage});
-  final String profileImage;
-
-  factory FriendUserImage.fromJson(Map<String, dynamic> json) => FriendUserImage(
-        profileImage: _string(json['profile_image']),
-      );
-}
-
-class FriendUserVideo {
-  FriendUserVideo({required this.video});
-  final String video;
-
-  factory FriendUserVideo.fromJson(Map<String, dynamic> json) => FriendUserVideo(
-        video: _string(json['video']),
-      );
-}
-
-class FriendUser {
-  FriendUser({
-    required this.raw,
-    required this.id,
-    required this.username,
-    required this.email,
-    required this.profileType,
-    required this.genderProfileType,
-    required this.age,
-    required this.age2,
-    required this.formattedAddress,
-    required this.totalDistance,
-    required this.distance,
-    required this.lastLogin,
-    required this.likesCount,
-    required this.friendsCount,
-    required this.validationCount,
-    required this.images,
-    required this.videos,
-  });
-
-  final Map<String, dynamic> raw;
-  final String id;
-  final String username;
-  final String email;
-  final String profileType;
-  final String genderProfileType;
-  final String age;
-  final String age2;
-  final String formattedAddress;
-  final String totalDistance;
-  final String distance;
-  final String lastLogin;
-  final int likesCount;
-  final int friendsCount;
-  final int validationCount;
-  final List<FriendUserImage> images;
-  final List<FriendUserVideo> videos;
-
-  factory FriendUser.fromJson(Map<String, dynamic> json) {
-    final imageList = json['image'] is List ? json['image'] as List : const [];
-    final videoList = json['video'] is List ? json['video'] as List : const [];
-    return FriendUser(
-      raw: json,
-      id: _string(json['id']),
-      username: _string(json['username']),
-      email: _string(json['email']),
-      profileType: _string(json['profile_type']),
-      genderProfileType: _string(json['gender_profile_type']),
-      age: _string(json['age'], '21'),
-      age2: _string(json['age2']),
-      formattedAddress: _string(json['formatted_address']),
-      totalDistance: _string(json['total_distance']),
-      distance: _string(json['distance']),
-      lastLogin: _string(json['last_login']),
-      likesCount: _int(json['likes_count']),
-      friendsCount: _int(json['friends_count']),
-      validationCount: _int(json['validation_count']),
-      images: imageList
-          .whereType<Map>()
-          .map((e) => FriendUserImage.fromJson(Map<String, dynamic>.from(e)))
-          .toList(),
-      videos: videoList
-          .whereType<Map>()
-          .map((e) => FriendUserVideo.fromJson(Map<String, dynamic>.from(e)))
-          .toList(),
-    );
-  }
-
-  String get primaryImage => images.isNotEmpty ? images.first.profileImage : '';
-
-  bool flag(String key) => raw[key]?.toString() == '1';
-}
-
 class FriendsPage extends StatefulWidget {
   const FriendsPage({
     super.key,
@@ -321,7 +52,7 @@ class FriendsPage extends StatefulWidget {
   /// Pass your own API instance or pass accessToken/accessSign.
   /// If neither is passed, the widget reads SharedPreferences keys:
   /// Access-Token, Access-Sign, user-id, membership.
-  final BeatFriendApi? api;
+  final ApiService? api;
   final String? accessToken;
   final String? accessSign;
   final String? loginUserId;
@@ -345,7 +76,9 @@ class FriendsPage extends StatefulWidget {
 }
 
 class _FriendsPageState extends State<FriendsPage> {
-  BeatFriendApi? _api;
+  ApiService? _api;
+  String _accessToken = '';
+  String _accessSign = '';
   FriendFilter _filter = const FriendFilter();
   List<FriendUser> _friends = <FriendUser>[];
   bool _booting = true;
@@ -386,14 +119,14 @@ class _FriendsPageState extends State<FriendsPage> {
   Future<void> _bootstrap() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final token = widget.accessToken ??
+      _accessToken = widget.accessToken ??
           prefs.getString('Access-Token') ??
           prefs.getString('access_token') ??
           prefs.getString('accessToken') ??
           prefs.getString('token') ??
           prefs.getString('auth_token') ??
           '';
-      final sign = widget.accessSign ??
+      _accessSign = widget.accessSign ??
           prefs.getString('Access-Sign') ??
           prefs.getString('access_sign') ??
           prefs.getString('accessSign') ??
@@ -404,10 +137,11 @@ class _FriendsPageState extends State<FriendsPage> {
           prefs.getString('user_id') ??
           '';
       _membershipValue = widget.membershipValue ?? prefs.getString('membership') ?? '';
-      _api = widget.api ?? BeatFriendApi(accessToken: token, accessSign: sign);
+      _api = widget.api ?? ApiService();
 
-      if (widget.autoCheckMembership && token.isNotEmpty && sign.isNotEmpty) {
-        final membershipExpire = await _api!.checkLoginUserMembership();
+      if (widget.autoCheckMembership && _accessToken.isNotEmpty) {
+        final membershipData = await _api!.checkLoginUserMembership(token: _accessToken);
+        final membershipExpire = membershipData['membership_expire']?.toString();
         if (membershipExpire != null) {
           _membershipValue = membershipExpire;
           await prefs.setString('membership', membershipExpire);
@@ -434,9 +168,25 @@ class _FriendsPageState extends State<FriendsPage> {
       _error = null;
     });
     try {
-      final data = await api.getAllFriendRequest(_filter);
+      final res = await api.getAllFriendRequest(
+        token: _accessToken,
+        sign: _accessSign,
+        filter: _filter.toJson(),
+      );
+      if (_okStatus(res['status'])) {
+        final data = res['data'];
+        if (data is List) {
+          final list = data
+              .whereType<Map>()
+              .map((e) => FriendUser.fromJson(Map<String, dynamic>.from(e)))
+              .toList();
+          if (!mounted) return;
+          setState(() => _friends = list);
+          return;
+        }
+      }
       if (!mounted) return;
-      setState(() => _friends = data);
+      setState(() => _friends = <FriendUser>[]);
     } catch (e) {
       if (!mounted) return;
       setState(() => _error = e.toString());
@@ -447,11 +197,10 @@ class _FriendsPageState extends State<FriendsPage> {
 
   void _snack(String message, {bool error = false}) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: error ? Colors.red.shade700 : Colors.green.shade700,
-      ),
+    CustomSnackbar.show(
+      error ? 'Error' : 'Notification',
+      message,
+      isError: error,
     );
   }
 
@@ -460,7 +209,13 @@ class _FriendsPageState extends State<FriendsPage> {
     if (api == null) return;
     setState(() => _loading = true);
     try {
-      final message = await api.acceptFriendRequest(senderId: user.id, status: status);
+      final res = await api.acceptFriendRequest(
+        token: _accessToken,
+        sign: _accessSign,
+        senderId: user.id,
+        status: status,
+      );
+      final message = (res['message'] ?? (_okStatus(res['status']) ? 'Success' : 'Request failed')).toString();
       _snack(message);
       await _loadFriends();
     } catch (e) {
@@ -475,7 +230,13 @@ class _FriendsPageState extends State<FriendsPage> {
     if (api == null) return;
     setState(() => _loading = true);
     try {
-      await api.createChatRoom(fromUser: _loginUserId, toUser: user.id, lastLogin: user.lastLogin);
+      await api.createChatRoom(
+        token: _accessToken,
+        sign: _accessSign,
+        fromUser: _loginUserId,
+        toUser: user.id,
+        lastLogin: user.lastLogin,
+      );
       if (!mounted) return;
       if (widget.onOpenMessenger != null) {
         widget.onOpenMessenger!(context, user);
@@ -802,8 +563,8 @@ class _FriendsPageState extends State<FriendsPage> {
           child: Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8)),
-            child: SvgPicture.network(
-              _webAsset('assets/img/icons/filter.svg'),
+            child: SvgPicture.asset(
+              'assets/icons/filter.svg',
               width: 20,
               height: 20,
               placeholderBuilder: (_) => const Icon(Icons.filter_alt, size: 20, color: _maroon),
@@ -878,7 +639,7 @@ class _FriendsPageState extends State<FriendsPage> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  user.age2.isNotEmpty ? 'Age ${user.age} | ${user.age2}' : 'Age ${user.age}',
+                  (user.age2.isNotEmpty && user.age2 != '0') ? 'Age ${user.age} | ${user.age2}' : 'Age ${user.age}',
                   style: const TextStyle(color: Colors.white, fontSize: 13),
                 ),
                 const SizedBox(height: 8),
@@ -980,12 +741,12 @@ class _FriendsPageState extends State<FriendsPage> {
 
   Widget _genderIcons(FriendUser user) {
     final icons = <String>[];
-    if (user.flag('couple_male_female_swingers')) icons.add('assets/img/icons/couple-logo.svg');
-    if (user.flag('couple_female_female_swingers')) icons.add('assets/img/icons/female-logo.svg');
-    if (user.flag('couple_male_male_swingers')) icons.add('assets/img/icons/male-logo.svg');
-    if (user.flag('couple_male_swingers')) icons.add('assets/img/icons/single-male.svg');
-    if (user.flag('couple_female_swingers')) icons.add('assets/img/icons/single-female.svg');
-    if (user.flag('couple_transgender_swingers')) icons.add('assets/img/icons/transgender-logo.svg');
+    if (user.flag('couple_male_female_swingers')) icons.add('assets/icons/couple-logo.svg');
+    if (user.flag('couple_female_female_swingers')) icons.add('assets/icons/female-logo.svg');
+    if (user.flag('couple_male_male_swingers')) icons.add('assets/icons/male-logo.svg');
+    if (user.flag('couple_male_swingers')) icons.add('assets/icons/single-male.svg');
+    if (user.flag('couple_female_swingers')) icons.add('assets/icons/single-female.svg');
+    if (user.flag('couple_transgender_swingers')) icons.add('assets/icons/transgender-logo.svg');
 
     if (icons.isEmpty) return const SizedBox(height: 20);
     return Row(
@@ -994,8 +755,8 @@ class _FriendsPageState extends State<FriendsPage> {
           .map(
             (path) => Padding(
               padding: const EdgeInsets.symmetric(horizontal: 3),
-              child: SvgPicture.network(
-                _webAsset(path),
+              child: SvgPicture.asset(
+                path,
                 width: 20,
                 height: 20,
                 placeholderBuilder: (_) => const SizedBox(width: 20, height: 20),
@@ -1063,8 +824,8 @@ class _FriendsPageState extends State<FriendsPage> {
     final child = Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        SvgPicture.network(
-          _webAsset(iconPath),
+        SvgPicture.asset(
+          iconPath.replaceAll('assets/img/icons/', 'assets/icons/').replaceAll('.png', '.svg'),
           // width: 22,
           // height: 22,
 

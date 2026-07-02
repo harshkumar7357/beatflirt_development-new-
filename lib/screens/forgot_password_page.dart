@@ -3,7 +3,9 @@ import 'package:beatflirt/Api_services/api_service.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:get/get.dart';
+import '../beatflirt_landing_page.dart';
+import '../core/utils/custom_snackbar.dart';
+
 
 // --- STATE ---
 class ForgotPasswordState {
@@ -102,12 +104,10 @@ class ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
 
     if (!mounted || result == null) return;
 
-    Get.snackbar(
+    CustomSnackbar.show(
       result.$2 ? "Success" : "Error",
       result.$1,
-      duration: const Duration(seconds: 4),
-      backgroundColor: result.$2 ? Colors.green : Colors.red,
-      colorText: Colors.white,
+      isError: !result.$2,
     );
 
     // If successful, automatically return to the login screen so the user can check their email!
@@ -256,20 +256,29 @@ class ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Image.asset(
-                  logoImage,
-                  width: 125,
-                  fit: BoxFit.contain,
-                  errorBuilder: (_, __, ___) {
-                    return const Text(
-                      "Beat Flirt",
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 26,
-                        fontWeight: FontWeight.bold,
-                      ),
+                GestureDetector(
+                  onTap: () {
+                    Navigator.pushAndRemoveUntil(
+                      context,
+                      MaterialPageRoute(builder: (_) => const BeatFlirtLandingPage()),
+                      (route) => false,
                     );
                   },
+                  child: Image.asset(
+                    logoImage,
+                    width: 125,
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, __, ___) {
+                      return const Text(
+                        "Beat Flirt",
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 26,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      );
+                    },
+                  ),
                 ),
 
                 const SizedBox(height: 22),

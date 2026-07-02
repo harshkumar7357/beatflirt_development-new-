@@ -1,6 +1,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/utils/custom_snackbar.dart';
 import '../../providers/profile_provider.dart';
 import 'profile_tabs/my_profile_album_tab.dart';
 import 'profile_tabs/my_profile_edit_tab.dart';
@@ -52,12 +53,13 @@ class _MyProfilePageState extends ConsumerState<MyProfilePage> {
     final selectedTabIndex = ref.watch(profileTabProvider);
     final pages = _tabPages();
 
-    // Trigger fetch on mount
     ref.listen(profileProvider, (previous, next) {
       if (next.errorMessage != null) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(next.errorMessage!)));
+        CustomSnackbar.show(
+          'Error',
+          next.errorMessage!,
+          isError: true,
+        );
       }
     });
 
@@ -102,10 +104,13 @@ class _MyProfilePageState extends ConsumerState<MyProfilePage> {
                 Expanded(
                   child: AnimatedSwitcher(
                     duration: const Duration(milliseconds: 220),
-                    child: Padding(
+                    child: Align(
                       key: ValueKey<int>(selectedTabIndex),
-                      padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
-                      child: pages[selectedTabIndex],
+                      alignment: Alignment.topCenter,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+                        child: pages[selectedTabIndex],
+                      ),
                     ),
                   ),
                 ),

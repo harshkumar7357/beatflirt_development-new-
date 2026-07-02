@@ -1,4 +1,5 @@
 
+import '../../core/utils/custom_snackbar.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -36,11 +37,11 @@ String _string(dynamic value, [String fallback = '']) {
   return s.isEmpty ? fallback : s;
 }
 
-int _int(dynamic value, [int fallback = 0]) {
-  if (value == null) return fallback;
-  if (value is int) return value;
-  return int.tryParse(value.toString()) ?? fallback;
-}
+// int _int(dynamic value, [int fallback = 0]) {
+//   if (value == null) return fallback;
+//   if (value is int) return value;
+//   return int.tryParse(value.toString()) ?? fallback;
+// }
 
 class BeatValidationRequestApiException implements Exception {
   BeatValidationRequestApiException(this.message);
@@ -287,7 +288,7 @@ class _ValidationRequestPageState extends State<ValidationRequestPage> {
   static const Color _lightBg = Color(0xFFFFF4FA);
   static const Color _primary = Color(0xFF1D042A);
   static const Color _maroon = Color(0xFF560827);
-  static const Color _orange = Color(0xFFFF8A00);
+  // static const Color _orange = Color(0xFFFF8A00);
   static const Color _pink = Color(0xFFE91E63);
   static const Color _navy = Color(0xFF06032C);
 
@@ -370,12 +371,11 @@ class _ValidationRequestPageState extends State<ValidationRequestPage> {
 
   void _snack(String message, {bool error = false}) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: error ? Colors.red.shade700 : Colors.green.shade700,
-      ),
-    );
+    CustomSnackbar.show(
+          'Notification',
+          message,
+          isError: false,
+        );
   }
 
   Future<void> _acceptDecline(ValidationRequestUser user, String status) async {
@@ -569,7 +569,7 @@ class _ValidationRequestPageState extends State<ValidationRequestPage> {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    user.age2.isNotEmpty ? 'Age ${user.age} | ${user.age2}' : 'Age ${user.age}',
+                    (user.age2.isNotEmpty && user.age2 != '0') ? 'Age ${user.age} | ${user.age2}' : 'Age ${user.age}',
                     style: const TextStyle(color: Colors.white, fontSize: 13),
                   ),
                   const SizedBox(height: 8),
@@ -696,12 +696,12 @@ class _ValidationRequestPageState extends State<ValidationRequestPage> {
 
   Widget _genderIcons(ValidationRequestUser user) {
     final icons = <String>[];
-    if (user.flag('couple_male_female_swingers')) icons.add('assets/img/icons/couple-logo.svg');
-    if (user.flag('couple_female_female_swingers')) icons.add('assets/img/icons/female-logo.svg');
-    if (user.flag('couple_male_male_swingers')) icons.add('assets/img/icons/male-logo.svg');
-    if (user.flag('couple_male_swingers')) icons.add('assets/img/icons/single-male.svg');
-    if (user.flag('couple_female_swingers')) icons.add('assets/img/icons/single-female.svg');
-    if (user.flag('couple_transgender_swingers')) icons.add('assets/img/icons/transgender-logo.svg');
+    if (user.flag('couple_male_female_swingers')) icons.add('assets/icons/couple-logo.svg');
+    if (user.flag('couple_female_female_swingers')) icons.add('assets/icons/female-logo.svg');
+    if (user.flag('couple_male_male_swingers')) icons.add('assets/icons/male-logo.svg');
+    if (user.flag('couple_male_swingers')) icons.add('assets/icons/single-male.svg');
+    if (user.flag('couple_female_swingers')) icons.add('assets/icons/single-female.svg');
+    if (user.flag('couple_transgender_swingers')) icons.add('assets/icons/transgender-logo.svg');
 
     if (icons.isEmpty) return const SizedBox(height: 20);
     return Row(
@@ -710,8 +710,8 @@ class _ValidationRequestPageState extends State<ValidationRequestPage> {
           .map(
             (path) => Padding(
               padding: const EdgeInsets.symmetric(horizontal: 3),
-              child: SvgPicture.network(
-                _webAsset(path),
+              child: SvgPicture.asset(
+                path,
                 width: 20,
                 height: 20,
                 placeholderBuilder: (_) => const SizedBox(width: 20, height: 20),

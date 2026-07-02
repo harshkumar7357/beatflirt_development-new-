@@ -1,336 +1,18 @@
 import 'package:beatflirt/providers/profile_provider.dart';
 import 'package:beatflirt/screens/drawer_pages/profile_tabs/my_profile_home_tab.dart';
+import 'package:beatflirt/model/my_profile_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:get/get.dart';
-import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:beatflirt/core/services/auth_services.dart';
 import 'package:beatflirt/Api_services/api_service.dart';
-// import 'package:beatflirt/providers/profile_hometab_provider.dart'; // for refreshing home tab after save
-
-// ==================== DATA MODELS ====================
-
-class ProfileOption {
-  final String id;
-  final String value;
-  final String label;
-
-  const ProfileOption({
-    required this.id,
-    required this.value,
-    required this.label,
-  });
-
-  Map<String, dynamic> toJson() {
-    return {'id': id, 'value': value, 'label': label};
-  }
-}
-
-class ProfileOptions {
-  static const String notComfortableValue = 'Im not comfortable sharing that';
-  static const String notComfortableLabel = "I'm not comfortable sharing that.";
-
-  static const ProfileOption notComfortable = ProfileOption(
-    id: 'not_comfortable',
-    value: notComfortableValue,
-    label: notComfortableLabel,
-  );
-
-  static const List<ProfileOption> tattoos = [
-    notComfortable,
-    ProfileOption(id: 'none', value: 'None', label: 'None'),
-    ProfileOption(id: 'one', value: 'One', label: 'One'),
-    ProfileOption(id: 'a_few', value: 'A Few', label: 'A Few'),
-    ProfileOption(id: 'inked', value: 'Inked', label: 'Inked'),
-    ProfileOption(id: 'everywhere', value: 'Everywhere', label: 'Everywhere'),
-  ];
-
-  static const List<ProfileOption> heightTypes = [
-    ProfileOption(id: 'ft', value: 'FT', label: 'FT'),
-    ProfileOption(id: 'cm', value: 'CM', label: 'CM'),
-  ];
-
-  static const List<ProfileOption> weightTypes = [
-    ProfileOption(id: 'lbs', value: 'LBS', label: 'LBS(Pounds)'),
-    ProfileOption(id: 'kg', value: 'KG', label: 'Kilogram'),
-  ];
-
-  static const List<ProfileOption> bodyTypes = [
-    notComfortable,
-    ProfileOption(id: 'athletic', value: 'Athletic', label: 'Athletic'),
-    ProfileOption(id: 'average', value: 'Average', label: 'Average'),
-    ProfileOption(id: 'bbw', value: 'BBW', label: 'BBW'),
-    ProfileOption(id: 'curvy', value: 'Curvy', label: 'Curvy'),
-    ProfileOption(id: 'huggable_and_heavy', value: 'Huggable and Heavy', label: 'Huggable and Heavy'),
-    ProfileOption(id: 'muscular', value: 'Muscular', label: 'Muscular'),
-    ProfileOption(id: 'more_of_me_to_love', value: 'More of me to love', label: 'More of me to love'),
-    ProfileOption(id: 'nicely_shaped', value: 'Nicely Shaped', label: 'Nicely Shaped'),
-    ProfileOption(id: 'slim', value: 'Slim', label: 'Slim'),
-  ];
-
-  static const List<ProfileOption> smoking = [
-    notComfortable,
-    ProfileOption(id: 'yes', value: 'Yes', label: 'Yes'),
-    ProfileOption(id: 'no', value: 'No', label: 'No'),
-    ProfileOption(id: 'occasionally', value: 'Occasionally', label: 'Occasionally'),
-  ];
-
-  static const List<ProfileOption> drinking = [
-    notComfortable,
-    ProfileOption(id: 'yes', value: 'Yes', label: 'Yes'),
-    ProfileOption(id: 'no', value: 'No', label: 'No'),
-    ProfileOption(id: 'occasionally', value: 'Occasionally', label: 'Occasionally'),
-  ];
-
-  static const List<ProfileOption> ethnicBackgrounds = [
-    notComfortable,
-    ProfileOption(id: 'other', value: 'Other', label: 'Other'),
-    ProfileOption(id: 'american', value: 'American', label: 'American'),
-    ProfileOption(id: 'argentine_argentinian', value: 'Argentine/Argentinian', label: 'Argentine/Argentinian'),
-    ProfileOption(id: 'australian', value: 'Australian', label: 'Australian'),
-    ProfileOption(id: 'black_african_american', value: 'Black/African - American', label: 'Black/African - American'),
-    ProfileOption(id: 'brazilian', value: 'Brazilian', label: 'Brazilian'),
-    ProfileOption(id: 'british', value: 'British', label: 'British'),
-    ProfileOption(id: 'canadian', value: 'Canadian', label: 'Canadian'),
-    ProfileOption(id: 'chilean', value: 'Chilean', label: 'Chilean'),
-    ProfileOption(id: 'chinese', value: 'Chinese', label: 'Chinese'),
-    ProfileOption(id: 'egyptian', value: 'Egyptian', label: 'Egyptian'),
-    ProfileOption(id: 'filipino', value: 'Filipino', label: 'Filipino'),
-    ProfileOption(id: 'fijian', value: 'Fijian', label: 'Fijian'),
-    ProfileOption(id: 'french', value: 'French', label: 'French'),
-    ProfileOption(id: 'german', value: 'German', label: 'German'),
-    ProfileOption(id: 'indian', value: 'Indian', label: 'Indian'),
-    ProfileOption(id: 'iranian', value: 'Iranian', label: 'Iranian'),
-    ProfileOption(id: 'iraqi', value: 'Iraqi', label: 'Iraqi'),
-    ProfileOption(id: 'italian', value: 'Italian', label: 'Italian'),
-    ProfileOption(id: 'japanese', value: 'Japanese', label: 'Japanese'),
-    ProfileOption(id: 'kenyan', value: 'Kenyan', label: 'Kenyan'),
-    ProfileOption(id: 'mexican', value: 'Mexican', label: 'Mexican'),
-    ProfileOption(id: 'new_zealander_kiwi', value: 'New Zealander/Kiwi', label: 'New Zealander/Kiwi'),
-    ProfileOption(id: 'nigerian', value: 'Nigerian', label: 'Nigerian'),
-    ProfileOption(id: 'pakistani', value: 'Pakistani', label: 'Pakistani'),
-    ProfileOption(id: 'peruvian', value: 'Peruvian', label: 'Peruvian'),
-    ProfileOption(id: 'russian', value: 'Russian', label: 'Russian'),
-    ProfileOption(id: 'saudi', value: 'Saudi', label: 'Saudi'),
-    ProfileOption(id: 'south_african', value: 'South African', label: 'South African'),
-    ProfileOption(id: 'spanish', value: 'Spanish', label: 'Spanish'),
-    ProfileOption(id: 'sri_lankan', value: 'Sri Lankan', label: 'Sri Lankan'),
-    ProfileOption(id: 'thai', value: 'Thai', label: 'Thai'),
-    ProfileOption(id: 'turkish', value: 'Turkish', label: 'Turkish'),
-  ];
-
-  static const List<ProfileOption> importanceLevels = [
-    notComfortable,
-    ProfileOption(id: 'no', value: 'No', label: 'No'),
-    ProfileOption(id: 'low_importance', value: 'Low Importance', label: 'Low Importance'),
-    ProfileOption(id: 'medium_importance', value: 'Medium Importance', label: 'Medium Importance'),
-    ProfileOption(id: 'very_important', value: 'Very Important', label: 'Very Important'),
-  ];
-
-  static const List<ProfileOption> sexualities = [
-    notComfortable,
-    ProfileOption(id: 'bi_curious', value: 'Bi-curious', label: 'Bi-curious'),
-    ProfileOption(id: 'bi_sexual', value: 'Bi-sexual', label: 'Bi-sexual'),
-    ProfileOption(id: 'gay', value: 'Gay', label: 'Gay'),
-    ProfileOption(id: 'lesbian', value: 'Lesbian', label: 'Lesbian'),
-    ProfileOption(id: 'pansexual', value: 'Pansexual', label: 'Pansexual'),
-    ProfileOption(id: 'polymorous', value: 'Polymorous', label: 'Polymorous'),
-    ProfileOption(id: 'straight', value: 'Straight', label: 'Straight'),
-    ProfileOption(id: 'transsexual', value: 'Transsexual', label: 'Transsexual'),
-  ];
-
-  static const List<ProfileOption> relationshipOrientations = [
-    notComfortable,
-    ProfileOption(id: 'monogamous', value: 'Monogamous', label: 'Monogamous'),
-    ProfileOption(id: 'open_minded', value: 'Open-Minded', label: 'Open-Minded'),
-    ProfileOption(id: 'swinger', value: 'Swinger', label: 'Swinger'),
-    ProfileOption(id: 'polyamorous', value: 'Polyamorous', label: 'Polyamorous'),
-  ];
-
-  static const List<ProfileOption> circumcised = [
-    notComfortable,
-    ProfileOption(id: 'no', value: 'No', label: 'No'),
-    ProfileOption(id: 'yes', value: 'Yes', label: 'Yes'),
-  ];
-
-  static const List<ProfileOption> piercings = [
-    notComfortable,
-    ProfileOption(id: 'yes', value: 'Yes', label: 'Yes'),
-    ProfileOption(id: 'no', value: 'No', label: 'No'),
-  ];
-
-  static const List<ProfileOption> bodyHair = [
-    notComfortable,
-    ProfileOption(id: 'bikini', value: 'Bikini', label: 'Bikini'),
-    ProfileOption(id: 'arm_chest', value: 'Arm, Chest', label: 'Arm, Chest'),
-    ProfileOption(id: 'trimmed', value: 'Trimmed', label: 'Trimmed'),
-    ProfileOption(id: 'natural', value: 'Natural', label: 'Natural'),
-  ];
-
-  static const Map<String, List<ProfileOption>> groups = {
-    'tattoos': tattoos,
-    'height_types': heightTypes,
-    'weight_types': weightTypes,
-    'body_types': bodyTypes,
-    'smoking': smoking,
-    'drinking': drinking,
-    'ethnic_backgrounds': ethnicBackgrounds,
-    'importance_levels': importanceLevels,
-    'sexualities': sexualities,
-    'relationship_orientations': relationshipOrientations,
-    'circumcised': circumcised,
-    'piercings': piercings,
-    'body_hair': bodyHair,
-  };
-}
-
-class ProfileFieldOptions {
-  static const Map<String, String> fieldGroupMap = {
-    'bodyType': 'body_types',
-    'ethnic': 'ethnic_backgrounds',
-    'sexuality': 'sexualities',
-    'orientation': 'relationship_orientations',
-    'tattoos': 'tattoos',
-    'piercings': 'piercings',
-    'smoking': 'smoking',
-    'drinking': 'drinking',
-    'bodyHair': 'body_hair',
-    'looks': 'importance_levels',
-    'intelligence': 'importance_levels',
-    'circumcised': 'circumcised',
-    'person1_tattoos': 'tattoos',
-    'person2_tattoos': 'tattoos',
-    'person1_height_type': 'height_types',
-    'person2_height_type': 'height_types',
-    'person1_weight_type': 'weight_types',
-    'person2_weight_type': 'weight_types',
-    'person1_body_type': 'body_types',
-    'person2_body_type': 'body_types',
-    'person1_smoking': 'smoking',
-    'person2_smoking': 'smoking',
-    'person1_drinking': 'drinking',
-    'person2_drinking': 'drinking',
-    'person1_ethnic_background': 'ethnic_backgrounds',
-    'person2_ethnic_background': 'ethnic_backgrounds',
-    'person1_looks_important': 'importance_levels',
-    'person2_looks_important': 'importance_levels',
-    'person1_intelligence_importance': 'importance_levels',
-    'person2_intelligence_importance': 'importance_levels',
-    'person1_sexuality': 'sexualities',
-    'person2_sexuality': 'sexualities',
-    'person1_relationship_orientation': 'relationship_orientations',
-    'person2_relationship_orientation': 'relationship_orientations',
-    'person1_circumcised': 'circumcised',
-    'person2_circumcised': 'circumcised',
-    'person1_piercings': 'piercings',
-    'person2_piercings': 'piercings',
-  };
-
-  static List<ProfileOption> getOptionsForField(String fieldName) {
-    final groupKey = fieldGroupMap[fieldName];
-    if (groupKey == null) return [];
-    return ProfileOptions.groups[groupKey] ?? [];
-  }
-}
-
-// ==================== STATE ====================
-
-class ProfileEditState {
-  final bool isProfileDetailsTab;
-  final Map<String, bool> swingersOptions;
-  final Map<String, bool> hookupOptions;
-  final bool isSwingersExpanded;
-  final bool isHookupExpanded;
-  final String aboutMe;
-  final String lookingFor;
-  final Map<String, String> partner1;
-  final Map<String, String> partner2;
-  final List<String> partner1Languages;
-  final List<String> partner2Languages;
-  final bool isLoading;
-  final Map<String, dynamic>? linkedPartner;
-  final String? loadError; // NEW: surface load errors to UI
-  final String profileType; // "single" or "couple"
-  final String person1Name;
-  final String person2Name;
-  final String userId;
-  final String username;
-
-  const ProfileEditState({
-    this.isProfileDetailsTab = false,
-    required this.swingersOptions,
-    required this.hookupOptions,
-    this.isSwingersExpanded = true,
-    this.isHookupExpanded = true,
-    this.aboutMe = '',
-    this.lookingFor = '',
-    required this.partner1,
-    required this.partner2,
-    required this.partner1Languages,
-    required this.partner2Languages,
-    this.isLoading = false,
-    this.linkedPartner,
-    this.loadError,
-    this.profileType = 'single',
-    this.person1Name = '',
-    this.person2Name = '',
-    this.userId = '',
-    this.username = '',
-  });
-
-  ProfileEditState copyWith({
-    bool? isProfileDetailsTab,
-    Map<String, bool>? swingersOptions,
-    Map<String, bool>? hookupOptions,
-    bool? isSwingersExpanded,
-    bool? isHookupExpanded,
-    String? aboutMe,
-    String? lookingFor,
-    Map<String, String>? partner1,
-    Map<String, String>? partner2,
-    List<String>? partner1Languages,
-    List<String>? partner2Languages,
-    bool? isLoading,
-    Map<String, dynamic>? linkedPartner,
-    String? loadError,
-    String? profileType,
-    String? person1Name,
-    String? person2Name,
-    String? userId,
-    String? username,
-  }) {
-    return ProfileEditState(
-      isProfileDetailsTab: isProfileDetailsTab ?? this.isProfileDetailsTab,
-      swingersOptions: swingersOptions ?? this.swingersOptions,
-      hookupOptions: hookupOptions ?? this.hookupOptions,
-      isSwingersExpanded: isSwingersExpanded ?? this.isSwingersExpanded,
-      isHookupExpanded: isHookupExpanded ?? this.isHookupExpanded,
-      aboutMe: aboutMe ?? this.aboutMe,
-      lookingFor: lookingFor ?? this.lookingFor,
-      partner1: partner1 ?? this.partner1,
-      partner2: partner2 ?? this.partner2,
-      partner1Languages: partner1Languages ?? this.partner1Languages,
-      partner2Languages: partner2Languages ?? this.partner2Languages,
-      isLoading: isLoading ?? this.isLoading,
-      linkedPartner: linkedPartner ?? this.linkedPartner,
-      loadError: loadError, // nullable — pass null to clear, pass a string to set
-      profileType: profileType ?? this.profileType,
-      person1Name: person1Name ?? this.person1Name ?? '',
-      person2Name: person2Name ?? this.person2Name ?? '',
-      userId: userId ?? this.userId ?? '',
-      username: username ?? this.username ?? '',
-    );
-  }
-}
+import '../../../core/utils/custom_snackbar.dart';
 
 // ==================== API HELPERS ====================
 
 const String baseApiUrl = 'https://app.beatflirtevent.com/App/user';
 
-// FIX #1: The original URL had a typo "signle" — keep it if that's the actual endpoint,
-// but also try the correct spelling as a fallback.
 const List<String> profileUrls = [
   '$baseApiUrl/signle_user_profile',
   '$baseApiUrl/single_user_profile', // fallback: correct spelling
@@ -368,178 +50,31 @@ Map<String, dynamic>? _tryDecode(String body) {
   return null;
 }
 
-// ==================== PERMANENT getProfile ====================
 
-Future<Map<String, dynamic>> getProfile({required String token}) async {
-  debugPrint('========== GET PROFILE START ==========');
-  debugPrint('Using token length: ${token.length}');
-
-  final attempts = <Future<http.Response> Function()>[
-    // 0. POST JSON (as used successfully by home tab)
-    () => http.post(
-      Uri.parse(profileUrls[0]),
-      headers: {
-        'Authorization': 'Bearer $token',
-        'access-token': token,
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-      },
-      body: jsonEncode({}),
-    ),
-    // 1. POST form
-    () => http.post(
-      Uri.parse(profileUrls[0]),
-      headers: apiHeaders(),
-      body: {'token': token},
-    ),
-    () => http.post(
-      Uri.parse(profileUrls[0]),
-      headers: apiHeaders(),
-      body: {'Authtoken': token},
-    ),
-    // 2. Bearer header
-    () => http.get(
-      Uri.parse(profileUrls[0]),
-      headers: {...apiHeaders(), 'Authorization': 'Bearer $token'},
-    ),
-    // 3. Custom header
-    () => http.get(
-      Uri.parse(profileUrls[0]),
-      headers: {...apiHeaders(), 'token': token},
-    ),
-    () => http.get(
-      Uri.parse(profileUrls[0]),
-      headers: {...apiHeaders(), 'Authtoken': token},
-    ),
-    // 4. Query param fallback
-    () => http.get(
-      Uri.parse('${profileUrls[0]}?token=$token'),
-      headers: apiHeaders(),
-    ),
-  ];
-
-  String? lastErrorBody;
-
-  for (int i = 0; i < attempts.length; i++) {
-    try {
-      final response = await attempts[i]();
-      debugPrint('ATTEMPT ${i + 1} → ${response.statusCode}');
-      debugPrint('ATTEMPT ${i + 1} BODY: ${response.body}');
-      if (response.statusCode < 200 || response.statusCode >= 300) continue;
-      if (_isHtmlError(response.body)) continue;
-      if (_isTokenError(response.body)) continue;
-
-      final decoded = _tryDecode(response.body);
-      if (decoded != null) {
-        debugPrint('✅ SUCCESS on attempt ${i + 1}');
-        debugPrint('RESPONSE KEYS: ${decoded.keys.toList()}');
-        debugPrint('========== GET PROFILE END ==========');
-        return decoded;
-      }
-      lastErrorBody = response.body;
-    } catch (e) {
-      debugPrint('ATTEMPT ${i + 1} ERROR: $e');
-    }
-  }
-
-  throw Exception(
-    'Failed to load profile. No authentication method worked. '
-    'Last response body snippet: ${lastErrorBody?.substring(0, (lastErrorBody?.length ?? 0).clamp(0, 200)) ?? "N/A"}',
-  );
-}
-
-// ==================== UPDATE PROFILE ====================
-
-const List<String> updateProfileCandidateUrls = [
-  '$baseApiUrl/update_profile',
-  '$baseApiUrl/update_user_profile',
-  '$baseApiUrl/update_profile_details',
-  '$baseApiUrl/save_profile',
-  '$baseApiUrl/profile_update',
-  '$baseApiUrl/edit_profile',
-  '$baseApiUrl/update_user',
-];
-
-Map<String, String> buildProfileFormBody({
-  required String token,
-  required Map<String, dynamic> updates,
-}) {
-  final partner1Traits = Map<String, dynamic>.from(updates['partner1Traits'] ?? {});
-  final partner1Languages = List<dynamic>.from(updates['partner1Languages'] ?? []);
-  final swingersOptions = Map<String, dynamic>.from(updates['swingersOptions'] ?? {});
-  final hookupOptions = Map<String, dynamic>.from(updates['hookupOptions'] ?? {});
-
-  return {
-    'token': token,
-    'Authtoken': token,
-    'aboutMe': updates['aboutMe']?.toString() ?? '',
-    'lookingFor': updates['lookingFor']?.toString() ?? '',
-    'partner1Traits': jsonEncode(partner1Traits),
-    'partner1Languages': jsonEncode(partner1Languages),
-    'swingersOptions': jsonEncode(swingersOptions),
-    'hookupOptions': jsonEncode(hookupOptions),
-    'text': updates['aboutMe']?.toString() ?? '',
-    'comment': updates['lookingFor']?.toString() ?? '',
-    'person1_dob': partner1Traits['dateOfBirth']?.toString() ?? '',
-    'person1_height': partner1Traits['height']?.toString() ?? '',
-    'height1_type': partner1Traits['heightType']?.toString() ?? '',
-    'person1_weight': partner1Traits['weight']?.toString() ?? '',
-    'weight1_type': partner1Traits['weightType']?.toString() ?? '',
-    'person1_body_type': partner1Traits['bodyType']?.toString() ?? '',
-    'person1_ethnic_background': partner1Traits['ethnic']?.toString() ?? '',
-    'person1_sexuality': partner1Traits['sexuality']?.toString() ?? '',
-    'person1_relationship_orientation': partner1Traits['orientation']?.toString() ?? '',
-    'person1_tattoos': partner1Traits['tattoos']?.toString() ?? '',
-    'person1_piercings': partner1Traits['piercings']?.toString() ?? '',
-    'person1_smoking': partner1Traits['smoking']?.toString() ?? '',
-    'person1_drinking': partner1Traits['drinking']?.toString() ?? '',
-    'person1_body_hair': jsonEncode([partner1Traits['bodyHair']?.toString() ?? '']),
-    'person1_looks_important': partner1Traits['looks']?.toString() ?? '',
-    'person1_intelligence_importance': partner1Traits['intelligence']?.toString() ?? '',
-    'person1_circumcised': partner1Traits['circumcised']?.toString() ?? '',
-    'person1_language_spoken': jsonEncode(partner1Languages),
-  };
-}
 
 // ----------------------------------------------------------------------------
 // PROFILE DETAILS SAVER
 // ----------------------------------------------------------------------------
 
 class ProfileDetailsSaver {
-  static const String singleUrl =
-      'https://app.beatflirtevent.com/App/user/edit_single_profile_details';
-  static const String coupleUrl =
-      'https://app.beatflirtevent.com/App/user/edit_couple_profile_details';
-
   static Future<bool> save({
     required String token,
     required ProfileEditState state,
   }) async {
     final isCouple = state.profileType.toLowerCase() == 'couple' || state.linkedPartner != null;
-    final url = isCouple ? coupleUrl : singleUrl;
 
     debugPrint('========== SAVING PROFILE DETAILS ==========');
-    debugPrint('URL: $url');
     debugPrint('IS COUPLE: $isCouple');
 
     final payload = _buildPayload(state);
-    final headers = ApiService.buildAuthHeaders(token: token);
-    headers['Content-Type'] = 'application/json';
-    headers['Accept'] = 'application/json';
-
-    final body = {...payload, 'token': token, 'Authtoken': token};
+    final api = ApiService();
 
     try {
-      final response = await http.post(
-        Uri.parse(url),
-        headers: headers,
-        body: jsonEncode(body),
-      );
+      final res = isCouple
+          ? await api.editCoupleProfileDetails(token: token, body: payload)
+          : await api.editSingleProfileDetails(token: token, body: payload);
 
-      debugPrint('PROFILE SAVE STATUS: ${response.statusCode}');
-      debugPrint('PROFILE SAVE RESPONSE: ${response.body}');
-
-      if (response.statusCode >= 200 && response.statusCode < 300) {
+      if (res['status']?.toString() == '200') {
         if (state.userId.isNotEmpty) {
           final prefs = await SharedPreferences.getInstance();
           final cacheKey = 'cached_profile_details_${state.userId}';
@@ -651,54 +186,20 @@ class ProfileDetailsSaver {
 // ----------------------------------------------------------------------------
 
 class ProfileInterestsSaver {
-  static const String singleUrl =
-      'https://app.beatflirtevent.com/App/user/edit_single_profile_interest';
-  static const String coupleUrl =
-      'https://app.beatflirtevent.com/App/user/edit_single_profile_interest';
-
   static Future<bool> save({
     required String token,
     required ProfileEditState state,
   }) async {
-    final isCouple = state.profileType.toLowerCase() == 'couple' || state.linkedPartner != null;
-    final url = isCouple ? coupleUrl : singleUrl;
     final payload = _buildInterestsPayload(state);
 
     debugPrint('========== SAVING INTERESTS ==========');
-    debugPrint('URL: $url');
-    debugPrint('IS COUPLE: $isCouple');
     debugPrint('PAYLOAD: $payload');
 
-    final headers = ApiService.buildAuthHeaders(token: token);
-    headers['Content-Type'] = 'application/json';
-    headers['Accept'] = 'application/json';
-
-    final body = {...payload, 'token': token, 'Authtoken': token};
-
     try {
-      final response = await http.post(
-        Uri.parse(url),
-        headers: headers,
-        body: jsonEncode(body),
-      );
+      final res = await ApiService().editSingleProfileInterest(token: token, body: payload);
 
-      debugPrint('INTERESTS SAVE STATUS: ${response.statusCode}');
-      debugPrint('INTERESTS SAVE BODY: ${response.body}');
-
-      if (response.statusCode >= 200 && response.statusCode < 300) {
-        try {
-          final decoded = jsonDecode(response.body);
-          if (decoded is Map<String, dynamic>) {
-            final status = decoded['status']?.toString();
-            final message = decoded['message']?.toString() ?? '';
-            if (status == '200' || message.toLowerCase().contains('success')) {
-              debugPrint('✅ Interests saved successfully');
-              return true;
-            }
-          }
-        } catch (_) {}
-        // If we got a 2xx, treat as success
-        debugPrint('⚠️ Got 2xx for interests save, treating as ok.');
+      if (res['status']?.toString() == '200') {
+        debugPrint('✅ Interests saved successfully');
         return true;
       }
 
@@ -895,7 +396,7 @@ class ProfileEditNotifier extends Notifier<ProfileEditState> {
         return;
       }
 
-      final data = await getProfile(token: token);
+      final data = await ApiService().getSingleUserProfile(token: token);
       debugPrint('FULL PROFILE DATA: ${jsonEncode(data)}');
       debugPrint('RAW PROFILE DATA KEYS: ${data.keys.toList()}');
 
@@ -1221,12 +722,10 @@ class ProfileEditNotifier extends Notifier<ProfileEditState> {
   Future<void> saveProfile() async {
     final String? token = await AuthService.getToken();
     if (token == null || token.isEmpty) {
-      Get.snackbar(
+      CustomSnackbar.show(
         'Error',
         'User token not found',
-        snackPosition: SnackPosition.TOP,
-        backgroundColor: Colors.red,
-        colorText: Colors.white,
+        isError: true,
       );
       return;
     }
@@ -1240,12 +739,10 @@ class ProfileEditNotifier extends Notifier<ProfileEditState> {
         );
 
         if (success) {
-          Get.snackbar(
+          CustomSnackbar.show(
             'Success',
             'Profile updated successfully',
-            snackPosition: SnackPosition.TOP,
-            backgroundColor: Colors.green,
-            colorText: Colors.white,
+            isError: false,
           );
 
           // FIX #4: Reload profile from the API so the edit form shows
@@ -1260,12 +757,10 @@ class ProfileEditNotifier extends Notifier<ProfileEditState> {
             debugPrint('⚠️ Could not refresh viewSingleProfileProvider (may not be registered)');
           }
         } else {
-          Get.snackbar(
+          CustomSnackbar.show(
             'Error',
             'Failed to update profile. Check console logs for details.',
-            snackPosition: SnackPosition.TOP,
-            backgroundColor: Colors.red,
-            colorText: Colors.white,
+            isError: true,
           );
         }
       } else {
@@ -1276,12 +771,10 @@ class ProfileEditNotifier extends Notifier<ProfileEditState> {
         );
 
         if (success) {
-          Get.snackbar(
+          CustomSnackbar.show(
             'Success',
             'Interests saved successfully',
-            snackPosition: SnackPosition.TOP,
-            backgroundColor: Colors.green,
-            colorText: Colors.white,
+            isError: false,
           );
 
           // Reload to confirm data was persisted
@@ -1293,23 +786,19 @@ class ProfileEditNotifier extends Notifier<ProfileEditState> {
             debugPrint('⚠️ Could not refresh viewSingleProfileProvider');
           }
         } else {
-          Get.snackbar(
+          CustomSnackbar.show(
             'Error',
             'Failed to save interests. Check console logs for details.',
-            snackPosition: SnackPosition.TOP,
-            backgroundColor: Colors.red,
-            colorText: Colors.white,
+            isError: true,
           );
         }
       }
     } catch (e) {
       debugPrint('Error saving: $e');
-      Get.snackbar(
+      CustomSnackbar.show(
         'Error',
         'Failed to save: $e',
-        snackPosition: SnackPosition.TOP,
-        backgroundColor: Colors.red,
-        colorText: Colors.white,
+        isError: true,
       );
     } finally {
       state = state.copyWith(isLoading: false);
@@ -1857,7 +1346,7 @@ class MyProfileEditTab extends ConsumerWidget {
             initialValue: data['height'] ?? '',
             readOnly: readOnly,
             onChanged: readOnly ? null : (value) => onFieldChanged('height', value),
-             keyboardType: TextInputType.number,
+             keyboardType: TextInputType.streetAddress,
             style: const TextStyle(fontSize: 12, color: Colors.black87),
             decoration: profileInputDecoration(hintText: "Ex. (5'7 OR 170)", readOnly: readOnly),
           ),
@@ -2129,7 +1618,7 @@ class MyProfileEditTab extends ConsumerWidget {
                 ),
                 fillColor: readOnly ? const Color(0xFFF9F9F9) : Colors.white,
                 filled: true,
-                suffixIcon: const Icon(Icons.keyboard_arrow_down_rounded, size: 20, color: Colors.black87),
+                suffixIcon: const Icon(Icons.arrow_drop_down, size: 18, color: Colors.black54),
               ),
               child: selectedValues.isEmpty
                   ? Text(ProfileOptions.notComfortableLabel, maxLines: 1, overflow: TextOverflow.ellipsis,
@@ -2190,6 +1679,14 @@ class MyProfileEditTab extends ConsumerWidget {
                         width: double.infinity,
                         child: ElevatedButton(
                           onPressed: () { onSaved(temp); Navigator.pop(context); },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF8D1C59),
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
                           child: const Text('Done'),
                         ),
                       ),

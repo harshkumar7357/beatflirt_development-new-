@@ -118,7 +118,7 @@
 //     loadEmail();
 //   }
 // }
-import 'package:beatflirt/screens/drawer_pages/profile_tabs/my_profile_edit_tab.dart' as _apiService;
+import 'package:beatflirt/Api_services/api_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';  
 import '../core/services/auth_services.dart';
@@ -154,7 +154,7 @@ class DrawerEmailNotifier extends Notifier<String> {
       final token = await AuthService.getToken();
       if (token == null || token.isEmpty) return;
 
-      final profile = await _apiService.getProfile(token: token);
+      final profile = await ApiService().getSingleUserProfile(token: token);
       final user = profile['user'];
 
       String? email;
