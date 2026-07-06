@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 
 
 
@@ -101,15 +102,15 @@ class BeatMembershipLockedCard extends StatelessWidget {
             padding: const EdgeInsets.all(20),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(4),
-              child: Image.network(
-                beatWebAsset(backgroundImagePath),
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => const Icon(
+              child: CachedNetworkImage(
+  imageUrl: beatWebAsset(backgroundImagePath),
+  fit: BoxFit.cover,
+                errorWidget: (_, url, __) => const Icon(
                   Icons.lock,
                   color: Colors.white,
                   size: 54,
                 ),
-              ),
+),
             ),
           ),
         ),

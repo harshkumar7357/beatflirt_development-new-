@@ -17,6 +17,7 @@ import '../model/user_profile_model.dart';
 import '../core/services/auth_services.dart';
 import 'package:get/get.dart' hide FormData, MultipartFile, Response;
 import '../screens/login_page.dart';
+import '../core/utils/custom_snackbar.dart';
 
 
 class ApiService {
@@ -410,10 +411,10 @@ class ApiService {
   }
 
   // ── Headers for profile/photo/video methods (instance-level) ──────
-  Map<String, String> get _headers => {
-    'Content-Type': 'application/json',
-    'Accept': 'application/json',
-  };
+  // Map<String, String> get _headers => {
+  //   'Content-Type': 'application/json',
+  //   'Accept': 'application/json',
+  // };
 
   /// Fetch user profile - works for both single & couple
   Future<UserProfileModel> fetchUserProfile() async {
@@ -1227,13 +1228,13 @@ class ApiService {
     required String oldPassword,
     required String newPassword,
   }) async {
-    final uri = Uri.parse('$_baseUrl/App/user/change_password');
+    final uri = Uri.parse('$_baseUrl/App/user/update_password');
     final response = await _client.post(
       uri,
       headers: _buildHeaders(token: token),
       body: jsonEncode({
         'old_password': oldPassword,
-        'new_password': newPassword,
+        'password': newPassword,
       }),
     );
 
@@ -2651,6 +2652,21 @@ class ApiService {
     return json is Map<String, dynamic> ? json : <String, dynamic>{};
   }
 
+  Future<Map<String, dynamic>> getSingleTicketBooking({
+    required String token,
+    required String eventId,
+  }) async {
+    final uri = Uri.parse('$_baseUrl/App/events/get_single_ticket_booking');
+    final response = await _client.post(
+      uri,
+      headers: _buildHeaders(token: token),
+      body: jsonEncode({'event_id': eventId}),
+    );
+    final Map<String, dynamic> body = jsonDecode(response.body) as Map<String, dynamic>;
+    _maybeHandleAuthExpiry(response, body);
+    return body;
+  }
+
 }
 
 class ApiException implements Exception {
@@ -2680,7 +2696,24 @@ class LoggingClient extends http.BaseClient {
       }
     }
 
-    final response = await _inner.send(request);
+    http.StreamedResponse response;
+    try {
+      response = await _inner.send(request);
+    } catch (e) {
+      if (e is SocketException ||
+          e.toString().contains('SocketException') ||
+          e.toString().contains('Failed host lookup') ||
+          e.toString().contains('Network is unreachable') ||
+          e.toString().contains('Connection timed out') ||
+          e.toString().contains('Connection refused')) {
+        CustomSnackbar.show(
+          'Connection Error',
+          'Check your internet connection and try again.',
+          isError: true,
+        );
+      }
+      rethrow;
+    }
 
     // To read the response body, we must read the stream and create a new response
     final bytes = await response.stream.toBytes();

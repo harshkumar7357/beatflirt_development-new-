@@ -10,6 +10,7 @@ import 'package:geocoding/geocoding.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player/video_player.dart';
 import '../../core/utils/custom_snackbar.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 
 const String _webBase = 'https://beatflirtevent.com/';
 const String _apiBase = 'https://app.beatflirtevent.com/App';
@@ -821,17 +822,17 @@ class _FavoritePageState extends State<FavoritePage> {
                       onTap: () => _openChat(user),
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(4),
-                        child: Image.network(
-                          _webAsset('assets/img/icons/chat.jpg'),
-                          width: 30,
+                        child: CachedNetworkImage(
+  imageUrl: _webAsset('assets/img/icons/chat.jpg'),
+  width: 30,
                           height: 30,
-                          errorBuilder: (_, __, ___) {
+                          errorWidget: (context, url, error) {
                             return const Icon(
                               Icons.chat_bubble,
                               color: Colors.white,
                             );
                           },
-                        ),
+),
                       ),
                     ),
                   const Spacer(),
@@ -890,13 +891,13 @@ class _FavoritePageState extends State<FavoritePage> {
             padding: const EdgeInsets.all(20),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(4),
-              child: Image.network(
-                _webAsset('assets/img/celebrity/bg-logo.jpg'),
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) {
+              child: CachedNetworkImage(
+  imageUrl: _webAsset('assets/img/celebrity/bg-logo.jpg'),
+  fit: BoxFit.cover,
+                errorWidget: (context, url, error) {
                   return const Icon(Icons.lock, color: Colors.white, size: 54);
                 },
-              ),
+),
             ),
           ),
         ),
@@ -1047,24 +1048,18 @@ class _FavoritePageState extends State<FavoritePage> {
       );
     }
 
-    return Image.network(
-      url,
-      fit: fit,
-      errorBuilder: (_, __, ___) {
+    return CachedNetworkImage(
+  imageUrl: url,
+  fit: fit,
+      errorWidget: (context, url, error) {
         return Container(
           color: Colors.white,
           alignment: Alignment.center,
           child: const Icon(Icons.person, color: _maroon, size: 46),
         );
       },
-      loadingBuilder: (context, child, loading) {
-        if (loading == null) return child;
-
-        return const Center(
-          child: CircularProgressIndicator(strokeWidth: 2, color: _maroon),
-        );
-      },
-    );
+      placeholder: (context, url) => const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+);
   }
 
   void _showImages(FavoriteUser user) {
@@ -1078,17 +1073,17 @@ class _FavoritePageState extends State<FavoritePage> {
           itemCount: user.images.length,
           itemBuilder: (context, index) {
             return InteractiveViewer(
-              child: Image.network(
-                _resolveMediaUrl(user.images[index].profileImage),
-                fit: BoxFit.contain,
-                errorBuilder: (_, __, ___) {
+              child: CachedNetworkImage(
+  imageUrl: _resolveMediaUrl(user.images[index].profileImage),
+  fit: BoxFit.contain,
+                errorWidget: (context, url, error) {
                   return const Icon(
                     Icons.broken_image,
                     color: Colors.white,
                     size: 60,
                   );
                 },
-              ),
+),
             );
           },
         );

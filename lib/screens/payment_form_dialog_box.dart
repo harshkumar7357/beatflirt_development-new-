@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'dart:math';
@@ -460,8 +461,13 @@ class _PaymentFormDialogState extends State<PaymentFormDialog> {
                       _buildLabel('Card Number *'),
                       TextFormField(
                         controller: _cardNumberController,
+                        style: const TextStyle(color: Colors.black87, fontSize: 14),
                         validator: _validateCardNumber,
                         keyboardType: TextInputType.number,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                          LengthLimitingTextInputFormatter(16),
+                        ],
                         decoration: _inputDecoration('Enter Card Number'),
                       ),
                       const SizedBox(height: 16),
@@ -519,8 +525,13 @@ class _PaymentFormDialogState extends State<PaymentFormDialog> {
                                 _buildLabel('CVV *'),
                                 TextFormField(
                                   controller: _cvvController,
+                                  style: const TextStyle(color: Colors.black87, fontSize: 14),
                                   validator: _validateCVV,
                                   keyboardType: TextInputType.number,
+                                  inputFormatters: [
+                                    FilteringTextInputFormatter.digitsOnly,
+                                    LengthLimitingTextInputFormatter(4),
+                                  ],
                                   decoration: _inputDecoration('CVV'),
                                 ),
                               ],
@@ -577,8 +588,13 @@ class _PaymentFormDialogState extends State<PaymentFormDialog> {
                                       _buildLabel('CVV *'),
                                       TextFormField(
                                         controller: _cvvController,
+                                        style: const TextStyle(color: Colors.black87, fontSize: 14),
                                         validator: _validateCVV,
                                         keyboardType: TextInputType.number,
+                                        inputFormatters: [
+                                          FilteringTextInputFormatter.digitsOnly,
+                                          LengthLimitingTextInputFormatter(4),
+                                        ],
                                         decoration: _inputDecoration('CVV'),
                                       ),
                                     ],
@@ -818,16 +834,26 @@ class _PaymentFormDialogState extends State<PaymentFormDialog> {
                                 _buildLabel('Zip/Postal Code *'),
                                 TextFormField(
                                   controller: _zipController,
+                                  style: const TextStyle(color: Colors.black87, fontSize: 14),
                                   validator: _validateRequired,
                                   keyboardType: TextInputType.number,
+                                  inputFormatters: [
+                                    FilteringTextInputFormatter.digitsOnly,
+                                    LengthLimitingTextInputFormatter(10),
+                                  ],
                                   decoration: _inputDecoration('Zip Code'),
                                 ),
                                 const SizedBox(height: 16),
                                 _buildLabel('Phone Number *'),
                                 TextFormField(
                                   controller: _phoneController,
+                                  style: const TextStyle(color: Colors.black87, fontSize: 14),
                                   validator: _validatePhone,
                                   keyboardType: TextInputType.phone,
+                                  inputFormatters: [
+                                    FilteringTextInputFormatter.allow(RegExp(r'[0-9+\s-]')),
+                                    LengthLimitingTextInputFormatter(15),
+                                  ],
                                   decoration: _inputDecoration('Phone Number'),
                                 ),
                               ],
@@ -843,8 +869,13 @@ class _PaymentFormDialogState extends State<PaymentFormDialog> {
                                       _buildLabel('Zip/Postal Code *'),
                                       TextFormField(
                                         controller: _zipController,
+                                        style: const TextStyle(color: Colors.black87, fontSize: 14),
                                         validator: _validateRequired,
                                         keyboardType: TextInputType.number,
+                                        inputFormatters: [
+                                          FilteringTextInputFormatter.digitsOnly,
+                                          LengthLimitingTextInputFormatter(10),
+                                        ],
                                         decoration: _inputDecoration('Zip Code'),
                                       ),
                                     ],
@@ -858,8 +889,13 @@ class _PaymentFormDialogState extends State<PaymentFormDialog> {
                                       _buildLabel('Phone Number *'),
                                       TextFormField(
                                         controller: _phoneController,
+                                        style: const TextStyle(color: Colors.black87, fontSize: 14),
                                         validator: _validatePhone,
                                         keyboardType: TextInputType.phone,
+                                        inputFormatters: [
+                                          FilteringTextInputFormatter.allow(RegExp(r'[0-9+\s-]')),
+                                          LengthLimitingTextInputFormatter(15),
+                                        ],
                                         decoration: _inputDecoration('Phone Number'),
                                       ),
                                     ],
@@ -931,6 +967,8 @@ class _PaymentFormDialogState extends State<PaymentFormDialog> {
     return InputDecoration(
       hintText: hint,
       hintStyle: const TextStyle(color: Colors.grey, fontSize: 14),
+      filled: true,
+      fillColor: Colors.white,
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(6),
         borderSide: const BorderSide(color: Color(0xFF8B4D73)),

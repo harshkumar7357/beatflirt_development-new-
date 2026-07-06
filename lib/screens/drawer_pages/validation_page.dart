@@ -8,6 +8,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:geocoding/geocoding.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 
 
 const String _webBase = 'https://beatflirtevent.com/';
@@ -1154,17 +1155,17 @@ class _ValidationPageState extends State<ValidationPage> {
                       onTap: () => _chat(user),
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(4),
-                        child: Image.network(
-                          _webAsset('assets/img/icons/chat.jpg'),
-                          width: 30,
+                        child: CachedNetworkImage(
+  imageUrl: _webAsset('assets/img/icons/chat.jpg'),
+  width: 30,
                           height: 30,
-                          errorBuilder: (_, __, ___) {
+                          errorWidget: (context, url, error) {
                             return const Icon(
                               Icons.chat_bubble,
                               color: Colors.white,
                             );
                           },
-                        ),
+),
                       ),
                     ),
                   const Spacer(),
@@ -1285,17 +1286,17 @@ class _ValidationPageState extends State<ValidationPage> {
             padding: const EdgeInsets.all(20),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(4),
-              child: Image.network(
-                _webAsset('assets/img/celebrity/bg-logo.jpg'),
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) {
+              child: CachedNetworkImage(
+  imageUrl: _webAsset('assets/img/celebrity/bg-logo.jpg'),
+  fit: BoxFit.cover,
+                errorWidget: (context, url, error) {
                   return const Icon(
                     Icons.lock,
                     color: Colors.white,
                     size: 54,
                   );
                 },
-              ),
+),
             ),
           ),
         ),
@@ -1385,10 +1386,10 @@ class _ValidationPageState extends State<ValidationPage> {
       );
     }
 
-    return Image.network(
-      url,
-      fit: fit,
-      errorBuilder: (_, __, ___) {
+    return CachedNetworkImage(
+  imageUrl: url,
+  fit: fit,
+      errorWidget: (context, url, error) {
         return Container(
           color: Colors.white,
           alignment: Alignment.center,
@@ -1399,17 +1400,8 @@ class _ValidationPageState extends State<ValidationPage> {
           ),
         );
       },
-      loadingBuilder: (context, child, loading) {
-        if (loading == null) return child;
-
-        return const Center(
-          child: CircularProgressIndicator(
-            strokeWidth: 2,
-            color: _maroon,
-          ),
-        );
-      },
-    );
+      placeholder: (context, url) => const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+);
   }
 
   Widget _errorBox(String message) {

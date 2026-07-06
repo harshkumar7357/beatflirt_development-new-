@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 // Native Imports from BeatFlirt project structure
 import 'package:beatflirt/core/services/token_services.dart';
 import '../../../core/utils/custom_snackbar.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 
 // ==========================================
 // 1. DATA MODELS
@@ -952,17 +953,17 @@ class MyProfileAlbumTab extends ConsumerWidget {
                 itemBuilder: (context, index) {
                   return ClipRRect(
                     borderRadius: BorderRadius.circular(8),
-                    child: Image.network(
-                      images[index].image,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => Container(
+                    child: CachedNetworkImage(
+  imageUrl: images[index].image,
+  fit: BoxFit.cover,
+                      errorWidget: (_, url, __) => Container(
                         color: Colors.grey[800],
                         child: const Icon(
                           Icons.image_not_supported,
                           color: Colors.white38,
                         ),
                       ),
-                    ),
+),
                   );
                 },
               );
@@ -1486,17 +1487,17 @@ class MyProfileAlbumTab extends ConsumerWidget {
                       itemBuilder: (context, index) {
                         return ClipRRect(
                           borderRadius: BorderRadius.circular(8),
-                          child: Image.network(
-                            images[index].image,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => Container(
+                          child: CachedNetworkImage(
+  imageUrl: images[index].image,
+  fit: BoxFit.cover,
+                            errorWidget: (_, url, __) => Container(
                               color: Colors.grey[800],
                               child: const Icon(
                                 Icons.image_not_supported,
                                 color: Colors.white38,
                               ),
                             ),
-                          ),
+),
                         );
                       },
                     ),

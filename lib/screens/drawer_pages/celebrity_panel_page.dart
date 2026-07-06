@@ -7,6 +7,7 @@ import '../../membership_locked_card.dart';
 import 'upgrade_page.dart';
 import '../../Api_services/api_service.dart';
 import '../../core/services/auth_services.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 
 // ════════════════════════════════════════════════════════════════════
 // 1) API CONSTANTS
@@ -563,17 +564,17 @@ class _CelebrityPanelPageState extends ConsumerState<CelebrityPanelPage>
                         color: _accent.withAlpha(200),
                         borderRadius: BorderRadius.circular(12),
                       ),
-                      child: Image.network(
-                        '${kAssetBase}img/badge1.png',
-                        width: 40,
+                      child: CachedNetworkImage(
+  imageUrl: '${kAssetBase}img/badge1.png',
+  width: 40,
                         height: 40,
-                        errorBuilder: (context, error, stackTrace) {
+                        errorWidget: (context, url, error) {
                           return const Icon(
                             Icons.verified,
                             color: Colors.white,
                           );
                         },
-                      ),
+),
                     ),
                   ),
                   Positioned(
@@ -1608,10 +1609,10 @@ class _CelebrityPanelPageState extends ConsumerState<CelebrityPanelPage>
       fullUrl = '$kAssetBase$url';
     }
 
-    return Image.network(
-      fullUrl,
-      fit: fit,
-      errorBuilder: (context, error, stackTrace) {
+    return CachedNetworkImage(
+  imageUrl: fullUrl,
+  fit: fit,
+      errorWidget: (context, url, error) {
         return Container(
           color: _surface,
           child: const Center(
@@ -1623,20 +1624,8 @@ class _CelebrityPanelPageState extends ConsumerState<CelebrityPanelPage>
           ),
         );
       },
-      loadingBuilder: (context, child, progress) {
-        if (progress == null) return child;
-
-        return Container(
-          color: _surface,
-          child: const Center(
-            child: CircularProgressIndicator(
-              color: _accent,
-              strokeWidth: 2,
-            ),
-          ),
-        );
-      },
-    );
+      placeholder: (context, url) => const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+);
   }
 }
 
@@ -1765,18 +1754,18 @@ class _FlipCardWidgetState extends State<_FlipCardWidget>
           Positioned(
             top: 10,
             left: 10,
-            child: Image.network(
-              '${kAssetBase}img/badge1.png',
-              width: 40,
+            child: CachedNetworkImage(
+  imageUrl: '${kAssetBase}img/badge1.png',
+  width: 40,
               height: 40,
-              errorBuilder: (context, error, stackTrace) {
+              errorWidget: (context, url, error) {
                 return const Icon(
                   Icons.verified,
                   color: _gold,
                   size: 28,
                 );
               },
-            ),
+),
           ),
           Positioned.fill(
             child: Container(
@@ -2012,10 +2001,10 @@ class _FlipCardWidgetState extends State<_FlipCardWidget>
       fullUrl = '$kAssetBase$url';
     }
 
-    return Image.network(
-      fullUrl,
-      fit: BoxFit.cover,
-      errorBuilder: (context, error, stackTrace) {
+    return CachedNetworkImage(
+  imageUrl: fullUrl,
+  fit: BoxFit.cover,
+      errorWidget: (context, url, error) {
         return Container(
           color: _surface,
           child: const Center(
@@ -2027,19 +2016,7 @@ class _FlipCardWidgetState extends State<_FlipCardWidget>
           ),
         );
       },
-      loadingBuilder: (context, child, progress) {
-        if (progress == null) return child;
-
-        return Container(
-          color: _surface,
-          child: const Center(
-            child: CircularProgressIndicator(
-              color: _accent,
-              strokeWidth: 2,
-            ),
-          ),
-        );
-      },
-    );
+      placeholder: (context, url) => const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+);
   }
 }

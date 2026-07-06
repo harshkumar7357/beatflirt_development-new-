@@ -357,7 +357,7 @@ class ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
                 const SizedBox(height: 12),
 
                 Align(
-                  alignment: Alignment.centerLeft,
+                  alignment: Alignment.center,
                   child: TextButton(
                     onPressed: backToLogin,
                     style: TextButton.styleFrom(

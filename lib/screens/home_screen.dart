@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_html/flutter_html.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 // import '../Api_services/api_service(new).dart';
 import '../Api_services/api_service.dart';
 import '../content/app_drawer.dart';
@@ -314,19 +315,16 @@ class _NotificationCardState extends State<_NotificationCard> {
           if (notification.image.isNotEmpty)
             AspectRatio(
               aspectRatio: 16 / 9,
-              child: Image.network(
-                notification.image,
+              child: CachedNetworkImage(
+                imageUrl: notification.image,
                 fit: BoxFit.cover,
-                loadingBuilder: (context, child, progress) {
-                  if (progress == null) return child;
-                  return Container(
-                    color: Colors.pink.shade50,
-                    child: const Center(
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
-                  );
-                },
-                errorBuilder: (_, __, ___) => Container(
+                placeholder: (context, url) => Container(
+                  color: Colors.pink.shade50,
+                  child: const Center(
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                ),
+                errorWidget: (context, url, error) => Container(
                   color: Colors.pink.shade100,
                   height: 180,
                   child: const Center(
@@ -453,29 +451,35 @@ class _NotificationCardState extends State<_NotificationCard> {
                         "br": Style(lineHeight: LineHeight.number(1.4)),
                       },
                     ),
+                  SizedBox(height: 10),
 
                   // ── See more / See less button ─────────
                   Align(
                     alignment: Alignment.centerRight,
-                    child: TextButton(
+                    child: ElevatedButton(
                       onPressed: () {
                         setState(() {
                           _isExpanded = !_isExpanded;
                         });
                       },
-                      style: TextButton.styleFrom(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.pink.shade900,
+                        foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
+                          horizontal: 12,
+                          vertical: 6,
                         ),
                         minimumSize: Size.zero,
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
                       ),
                       child: Text(
                         _isExpanded ? 'See less' : 'See more',
-                        style: TextStyle(
+                        style: const TextStyle(
                           fontSize: 12,
-                          color: Colors.pink.shade400,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -669,12 +673,19 @@ class _NotificationEndDrawerState extends ConsumerState<NotificationEndDrawer> {
                                       ClipRRect(
                                         borderRadius: BorderRadius.circular(4),
                                         child: item.image.isNotEmpty
-                                            ? Image.network(
-                                                item.image,
+                                            ? CachedNetworkImage(
+                                                imageUrl: item.image,
                                                 width: 36,
                                                 height: 36,
                                                 fit: BoxFit.cover,
-                                                errorBuilder: (context, error, stackTrace) =>
+                                                placeholder: (context, url) => const SizedBox(
+                                                  width: 36,
+                                                  height: 36,
+                                                  child: Center(
+                                                    child: CircularProgressIndicator(strokeWidth: 1.5),
+                                                  ),
+                                                ),
+                                                errorWidget: (context, url, error) =>
                                                     _buildFallbackAvatar(),
                                               )
                                             : _buildFallbackAvatar(),

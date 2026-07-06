@@ -4,6 +4,7 @@ import 'package:beatflirt/Api_services/api_service.dart';
 import 'package:beatflirt/core/services/auth_services.dart';
 import 'package:beatflirt/single_user_profile_screen.dart';
 import 'package:beatflirt/model/search_model.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 
 class SearchScreen extends StatefulWidget {
   const SearchScreen({super.key});
@@ -479,11 +480,11 @@ class _SearchScreenState extends State<SearchScreen> {
               ),
               clipBehavior: Clip.antiAlias,
               child: user.primaryImage.isNotEmpty
-                  ? Image.network(
-                      user.primaryImage,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => const Icon(Icons.person, color: Color(0xFF560827), size: 46),
-                    )
+                  ? CachedNetworkImage(
+  imageUrl: user.primaryImage,
+  fit: BoxFit.cover,
+                      errorWidget: (_, url, __) => const Icon(Icons.person, color: Color(0xFF560827), size: 46),
+)
                   : const Icon(Icons.person, color: Color(0xFF560827), size: 46),
             ),
           ),

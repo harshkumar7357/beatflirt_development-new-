@@ -11,6 +11,7 @@ import 'upgrade_page.dart';
 import '../../Api_services/api_service.dart';
 import '../../core/services/auth_services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 
 class NewMembersScreen extends StatefulWidget {
   const NewMembersScreen({super.key});
@@ -421,27 +422,12 @@ class _ProfileImage extends StatelessWidget {
     if (member.imageUrl.isEmpty || !member.showProfileImage) {
       return _ImageFallback(member: member);
     }
-    return Image.network(
-      member.imageUrl,
-      fit: BoxFit.cover,
-      loadingBuilder: (context, child, loadingProgress) {
-        if (loadingProgress == null) return child;
-        return Container(
-          color: Colors.white.withOpacity(0.12),
-          child: const Center(
-            child: SizedBox(
-              width: 24,
-              height: 24,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: _AppColors.hotPink,
-              ),
-            ),
-          ),
-        );
-      },
-      errorBuilder: (_, __, ___) => _ImageFallback(member: member),
-    );
+    return CachedNetworkImage(
+  imageUrl: member.imageUrl,
+  fit: BoxFit.cover,
+      placeholder: (context, url) => const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+      errorWidget: (_, url, __) => _ImageFallback(member: member),
+);
   }
 }
 

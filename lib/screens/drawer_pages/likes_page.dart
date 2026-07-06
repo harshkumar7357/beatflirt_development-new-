@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player/video_player.dart';
 import 'upgrade_page.dart';
 import '../../core/utils/custom_snackbar.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 
 const String _webBase = 'https://beatflirtevent.com/';
 const String _apiBase = 'https://app.beatflirtevent.com/App';
@@ -633,12 +634,12 @@ class _LikesPageState extends State<LikesPage> {
                     onTap: () => _chat(user),
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(4),
-                      child: Image.network(
-                        _webAsset('assets/img/icons/chat.jpg'),
-                        width: 30,
+                      child: CachedNetworkImage(
+  imageUrl: _webAsset('assets/img/icons/chat.jpg'),
+  width: 30,
                         height: 30,
-                        errorBuilder: (_, __, ___) => const Icon(Icons.chat_bubble, color: Colors.white),
-                      ),
+                        errorWidget: (_, url, __) => const Icon(Icons.chat_bubble, color: Colors.white),
+),
                     ),
                   ),
                 const Spacer(),
@@ -687,11 +688,11 @@ class _LikesPageState extends State<LikesPage> {
             padding: const EdgeInsets.all(20),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(4),
-              child: Image.network(
-                _webAsset('assets/img/celebrity/bg-logo.jpg'),
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => const Icon(Icons.lock, color: Colors.white, size: 54),
-              ),
+              child: CachedNetworkImage(
+  imageUrl: _webAsset('assets/img/celebrity/bg-logo.jpg'),
+  fit: BoxFit.cover,
+                errorWidget: (_, url, __) => const Icon(Icons.lock, color: Colors.white, size: 54),
+),
             ),
           ),
         ),
@@ -807,19 +808,16 @@ class _LikesPageState extends State<LikesPage> {
         child: const Icon(Icons.person, color: _maroon, size: 46),
       );
     }
-    return Image.network(
-      url,
-      fit: fit,
-      errorBuilder: (_, __, ___) => Container(
+    return CachedNetworkImage(
+  imageUrl: url,
+  fit: fit,
+      errorWidget: (_, url, __) => Container(
         color: Colors.white,
         alignment: Alignment.center,
         child: const Icon(Icons.person, color: _maroon, size: 46),
       ),
-      loadingBuilder: (context, child, loading) {
-        if (loading == null) return child;
-        return const Center(child: CircularProgressIndicator(strokeWidth: 2, color: _maroon));
-      },
-    );
+      placeholder: (context, url) => const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+);
   }
 
   void _showImages(LikeUser user) {
@@ -830,11 +828,11 @@ class _LikesPageState extends State<LikesPage> {
         title: user.username,
         itemCount: user.images.length,
         itemBuilder: (context, index) => InteractiveViewer(
-          child: Image.network(
-            _resolveMediaUrl(user.images[index].profileImage),
-            fit: BoxFit.contain,
-            errorBuilder: (_, __, ___) => const Icon(Icons.broken_image, color: Colors.white, size: 60),
-          ),
+          child: CachedNetworkImage(
+  imageUrl: _resolveMediaUrl(user.images[index].profileImage),
+  fit: BoxFit.contain,
+            errorWidget: (_, url, __) => const Icon(Icons.broken_image, color: Colors.white, size: 60),
+),
         ),
       ),
     );

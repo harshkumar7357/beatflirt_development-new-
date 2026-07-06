@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:beatflirt/Api_services/api_service.dart';
 import 'package:beatflirt/model/celebrity_model.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 
 const String _kApiBase = 'https://app.beatflirtevent.com/App';
 const String _kAssetBase = 'https://app.beatflirtevent.com/assets/';
@@ -299,16 +300,16 @@ class _CelebrityProfileDetailPageState
                       Positioned(
                         top: 12,
                         right: 12,
-                        child: Image.network(
-                          '${_kAssetBase}img/badge1.png',
-                          width: 44,
+                        child: CachedNetworkImage(
+  imageUrl: '${_kAssetBase}img/badge1.png',
+  width: 44,
                           height: 44,
-                          errorBuilder: (_, __, ___) => const Icon(
+                          errorWidget: (_, url, __) => const Icon(
                             Icons.verified,
                             color: _gold,
                             size: 32,
                           ),
-                        ),
+),
                       ),
                       Positioned(
                         left: 16,
@@ -948,16 +949,16 @@ class _CelebrityProfileDetailPageState
                   color: _surface,
                   child: Center(
                     child: locked
-                        ? Image.network(
-                            '${_kAssetBase}img/lock.png',
-                            width: 40,
+                        ? CachedNetworkImage(
+  imageUrl: '${_kAssetBase}img/lock.png',
+  width: 40,
                             height: 40,
-                            errorBuilder: (_, __, ___) => const Icon(
+                            errorWidget: (_, url, __) => const Icon(
                               Icons.lock,
                               color: Colors.white24,
                               size: 36,
                             ),
-                          )
+)
                         : const Icon(
                             Icons.play_circle_fill,
                             color: Colors.white54,
@@ -1325,24 +1326,16 @@ class _CelebrityProfileDetailPageState
         ),
       );
     String full = url.startsWith('http') ? url : '$_kAssetBase$url';
-    return Image.network(
-      full,
-      fit: fit,
-      errorBuilder: (_, __, ___) => Container(
+    return CachedNetworkImage(
+  imageUrl: full,
+  fit: fit,
+      errorWidget: (_, url, __) => Container(
         color: _surface,
         child: const Center(
           child: Icon(Icons.person, color: Colors.white24, size: 50),
         ),
       ),
-      loadingBuilder: (_, child, progress) {
-        if (progress == null) return child;
-        return Container(
-          color: _surface,
-          child: const Center(
-            child: CircularProgressIndicator(color: _accent, strokeWidth: 2),
-          ),
-        );
-      },
-    );
+      placeholder: (context, url) => const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+);
   }
 }

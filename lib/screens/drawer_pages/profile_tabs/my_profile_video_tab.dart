@@ -11,6 +11,7 @@ import '../../../core/utils/custom_snackbar.dart';
 import 'package:beatflirt/core/utils/video_thumbnail_utils.dart';
 import 'package:beatflirt/model/my_profile_model.dart';
 import 'package:beatflirt/Api_services/api_service.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 
 // --- API CONFIG ---
 class _VideoApi {
@@ -647,18 +648,18 @@ class _MyProfileVideoTabState extends ConsumerState<MyProfileVideoTab> {
 
     // Fallback to thumbnailPath (image url or asset).
     if (item.thumbnailPath.startsWith('http')) {
-      return Image.network(
-        item.thumbnailPath,
-        height: h,
+      return CachedNetworkImage(
+  imageUrl: item.thumbnailPath,
+  height: h,
         width: double.infinity,
         fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => Container(
+        errorWidget: (_, url, __) => Container(
           height: h,
           width: double.infinity,
           color: const Color(0xFFF2ECF7),
           child: const Icon(Icons.broken_image, color: Colors.grey),
         ),
-      );
+);
     }
 
     return Image.asset(

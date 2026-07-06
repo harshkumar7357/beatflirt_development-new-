@@ -66,5 +66,15 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>We need your location to show nearby profiles and events.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>We need your location to show nearby profiles and events.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>We need camera access to capture profile photos and videos.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>We need library access to upload photos and videos to your profile.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>We need microphone access to record audio with videos.</string>
 </dict>
 </plist>

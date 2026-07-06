@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'package:beatflirt/model/my_profile_model.dart';
 import 'package:beatflirt/Api_services/api_service.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 
 
 // ═══════════════════════════════════════════════════════════════════
@@ -445,9 +446,9 @@ class _ViewSingleProfileHomeTabState
               profileImageUrl: profileState.profileImage,
             ),
             const SizedBox(height: 16),
-            TraitsSection(data: data),
-            const SizedBox(height: 16),
             _bottomInfo(data),
+            const SizedBox(height: 16),
+            TraitsSection(data: data),
             // const SizedBox(height: 16),
             // ProfileSummaryPanels(data: data),
           ],
@@ -506,44 +507,33 @@ class _ViewSingleProfileHomeTabState
       'couple_female_hookup_meetup',
       'couple_transgender_hookup_meetup',
     ]);
-    final showBio = (data.text != null && data.text!.isNotEmpty) || (data.comment != null && data.comment!.isNotEmpty);
 
-    if (!showSwingers && !showHookups && !showBio) {
+    if (!showSwingers && !showHookups) {
       return const SizedBox.shrink();
     }
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (showSwingers)
-            _interestBlock(data, 'Swingers', const {
-              'couple_male_female_swingers': 'assets/icons/couple-logo.svg',
-              'couple_female_female_swingers': 'assets/icons/female-logo.svg',
-              'couple_male_male_swingers': 'assets/icons/male-logo.svg',
-              'couple_male_swingers': 'assets/icons/single-male.svg',
-              'couple_female_swingers': 'assets/icons/single-female.svg',
-              'couple_transgender_swingers': 'assets/icons/transgender-logo.svg',
-            }),
-          if (showHookups)
-            _interestBlock(data, 'HookUps/Meetups', const {
-              'couple_male_female_hookup_meetup': 'assets/icons/couple-logo.svg',
-              'couple_female_female_hookup_meetup': 'assets/icons/female-logo.svg',
-              'couple_male_male_hookup_meetup': 'assets/icons/male-logo.svg',
-              'couple_male_hookup_meetup': 'assets/icons/single-male.svg',
-              'couple_female_hookup_meetup': 'assets/icons/single-female.svg',
-              'couple_transgender_hookup_meetup': 'assets/icons/transgender-logo.svg',
-            }),
-          if (showBio) ...[
-            const Text('Bio', style: TextStyle(color: Colors.black, fontSize: 24, fontWeight: FontWeight.w600)),
-            const SizedBox(height: 8),
-            Text('${data.text ?? ''}\n${data.comment ?? ''}'.trim(), style: const TextStyle(color: Colors.black87, fontSize: 13, height: 1.35)),
-          ],
-        ],
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (showSwingers)
+          _interestBlock(data, 'Swingers', const {
+            'couple_male_female_swingers': 'assets/icons/couple-logo.svg',
+            'couple_female_female_swingers': 'assets/icons/female-logo.svg',
+            'couple_male_male_swingers': 'assets/icons/male-logo.svg',
+            'couple_male_swingers': 'assets/icons/single-male.svg',
+            'couple_female_swingers': 'assets/icons/single-female.svg',
+            'couple_transgender_swingers': 'assets/icons/transgender-logo.svg',
+          }),
+        if (showHookups)
+          _interestBlock(data, 'HookUps/Meetups', const {
+            'couple_male_female_hookup_meetup': 'assets/icons/couple-logo.svg',
+            'couple_female_female_hookup_meetup': 'assets/icons/female-logo.svg',
+            'couple_male_male_hookup_meetup': 'assets/icons/male-logo.svg',
+            'couple_male_hookup_meetup': 'assets/icons/single-male.svg',
+            'couple_female_hookup_meetup': 'assets/icons/single-female.svg',
+            'couple_transgender_hookup_meetup': 'assets/icons/transgender-logo.svg',
+          }),
+      ],
     );
   }
 
@@ -553,7 +543,15 @@ class _ViewSingleProfileHomeTabState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: const TextStyle(color: Colors.black, fontSize: 24, fontWeight: FontWeight.w600)),
+          Text(
+            title,
+            style: const TextStyle(
+              color: Colors.black,
+              fontSize: 24,
+              fontWeight: FontWeight.w600,
+              fontStyle: FontStyle.italic,
+            ),
+          ),
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,
@@ -642,11 +640,11 @@ class ProfileCard extends StatelessWidget {
           ClipRRect(
             borderRadius: BorderRadius.circular(8),
             child: profileImageUrl != null && profileImageUrl!.isNotEmpty
-                ? Image.network(
-                    profileImageUrl!,
-                    width: double.infinity,
+                ? CachedNetworkImage(
+  imageUrl: profileImageUrl!,
+  width: double.infinity,
                     fit: BoxFit.fitWidth,
-                    errorBuilder: (context, error, stackTrace) => Container(
+                    errorWidget: (context, url, error) => Container(
                       height: 200,
                       width: double.infinity,
                       color: Colors.grey[900],
@@ -656,7 +654,7 @@ class ProfileCard extends StatelessWidget {
                         color: Colors.white.withValues(alpha: 0.3),
                       ),
                     ),
-                  )
+)
                 : Container(
                     height: 200,
                     width: double.infinity,

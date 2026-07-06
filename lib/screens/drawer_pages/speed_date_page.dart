@@ -10,6 +10,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:geocoding/geocoding.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 
 // import 'beat_single_user_profile_screen.dart';
 
@@ -1326,13 +1327,13 @@ class _SpeedDatePageState extends State<SpeedDatePage> {
                         : _postTypes.remove(entry.key),
                   ),
                 ),
-                Image.network(
-                  _webAsset(icons[entry.key]!),
-                  width: 20,
+                CachedNetworkImage(
+  imageUrl: _webAsset(icons[entry.key]!),
+  width: 20,
                   height: 20,
-                  errorBuilder: (_, __, ___) =>
+                  errorWidget: (_, url, __) =>
                       const SizedBox(width: 20, height: 20),
-                ),
+),
                 const SizedBox(width: 4),
                 Text(entry.value),
               ],
@@ -1557,12 +1558,12 @@ class _SpeedDatePageState extends State<SpeedDatePage> {
       clipBehavior: Clip.antiAlias,
       child: url.isEmpty
           ? const Icon(Icons.person, color: _maroon, size: 54)
-          : Image.network(
-              url,
-              fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) =>
+          : CachedNetworkImage(
+  imageUrl: url,
+  fit: BoxFit.cover,
+              errorWidget: (_, url, __) =>
                   const Icon(Icons.person, color: _maroon, size: 54),
-            ),
+),
     );
   }
 
@@ -1576,14 +1577,14 @@ class _SpeedDatePageState extends State<SpeedDatePage> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Image.network(
-              _webAsset('assets/img/lock.png'),
-              width: 58,
+            CachedNetworkImage(
+  imageUrl: _webAsset('assets/img/lock.png'),
+  width: 58,
               height: 90,
               fit: BoxFit.contain,
-              errorBuilder: (_, __, ___) =>
+              errorWidget: (_, url, __) =>
                   const Icon(Icons.lock, color: Colors.white, size: 58),
-            ),
+),
             const SizedBox(height: 12),
             const Text(
               'Upgrade to view',

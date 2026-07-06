@@ -14,6 +14,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:socket_io_client/socket_io_client.dart' as IO;
 import 'package:url_launcher/url_launcher.dart';
 import 'upgrade_page.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 
 // import 'beat_single_user_profile_screen.dart';
 
@@ -1100,12 +1101,12 @@ class _LiveChatroomPageState extends State<LiveChatroomPage> {
             if (message.hasImage)
               ClipRRect(
                 borderRadius: BorderRadius.circular(6),
-                child: Image.network(
-                  _resolveChatImage(message.image),
-                  width: 230,
+                child: CachedNetworkImage(
+  imageUrl: _resolveChatImage(message.image),
+  width: 230,
                   fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => const SizedBox(width: 180, height: 120, child: Icon(Icons.broken_image)),
-                ),
+                  errorWidget: (_, url, __) => const SizedBox(width: 180, height: 120, child: Icon(Icons.broken_image)),
+),
               ),
             if (message.hasText)
               Padding(
@@ -1184,7 +1185,10 @@ class _LiveChatroomPageState extends State<LiveChatroomPage> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Opacity(opacity: .5, child: Image.network('${_webBase}assets/img/logo/logo.png', width: 120, errorBuilder: (_, __, ___) => const Icon(Icons.chat, size: 80, color: _maroon))),
+            Opacity(opacity: .5, child: CachedNetworkImage(
+  imageUrl: '${_webBase}assets/img/logo/logo.png',
+  width: 120, errorWidget: (_, url, __) => const Icon(Icons.chat, size: 80, color: _maroon)
+)),
             const SizedBox(height: 18),
             const Text('Send and Receive Messages, start chat!', style: TextStyle(color: Colors.black54, fontSize: 16)),
           ],
@@ -1200,7 +1204,10 @@ class _LiveChatroomPageState extends State<LiveChatroomPage> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Opacity(opacity: .65, child: Image.network('${_webBase}assets/img/logo/logo.png', width: 110, errorBuilder: (_, __, ___) => const Icon(Icons.forum_outlined, size: 80, color: _maroon))),
+            Opacity(opacity: .65, child: CachedNetworkImage(
+  imageUrl: '${_webBase}assets/img/logo/logo.png',
+  width: 110, errorWidget: (_, url, __) => const Icon(Icons.forum_outlined, size: 80, color: _maroon)
+)),
             const SizedBox(height: 14),
             const Text('No Messages Yet', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: _maroon)),
             const SizedBox(height: 6),
@@ -1248,19 +1255,19 @@ class _LiveChatroomPageState extends State<LiveChatroomPage> {
 
   Widget _avatar(String image, {double size = 50}) {
     return ClipOval(
-      child: Image.network(
-        _resolveChatImage(image),
-        width: size,
+      child: CachedNetworkImage(
+  imageUrl: _resolveChatImage(image),
+  width: size,
         height: size,
         fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => Container(
+        errorWidget: (_, url, __) => Container(
           width: size,
           height: size,
           color: Colors.white,
           alignment: Alignment.center,
           child: Icon(Icons.person, color: _maroon, size: size * .55),
         ),
-      ),
+),
     );
   }
 }

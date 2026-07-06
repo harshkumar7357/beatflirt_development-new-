@@ -18,14 +18,18 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-  behavior: HitTestBehavior.opaque,
-  onTap: () {
-    FocusManager.instance.primaryFocus!.unfocus();
-  },
-  child: GetMaterialApp(
+    return GetMaterialApp(
       debugShowCheckedModeBanner: false,
       debugShowMaterialGrid: false,
+      builder: (context, child) {
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () {
+            FocusManager.instance.primaryFocus?.unfocus();
+          },
+          child: child,
+        );
+      },
       theme: ThemeData(
         scaffoldBackgroundColor: const Color(0xFFFFF4FA),
         splashColor: Colors.transparent,
@@ -66,7 +70,6 @@ class MyApp extends StatelessWidget {
       // home: const LoginPage(),
       // home: const BeatFlirtLandingPage(),
       home: const SplashScreen(),
-  )
-  );
+    );
   }
 }

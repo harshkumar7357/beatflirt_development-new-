@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player/video_player.dart';
 import 'package:beatflirt/screens/drawer_pages/blocklist_page.dart';
 import 'core/utils/custom_snackbar.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 
 const String _webBase = 'https://beatflirtevent.com/';
 // const String _apiBase = 'https://app.beatflirtevent.com/App';
@@ -1079,11 +1080,11 @@ class _BeatSingleUserProfileScreenState extends State<BeatSingleUserProfileScree
     if (url.isEmpty) {
       return Container(color: Colors.white, alignment: Alignment.center, child: const Icon(Icons.person, color: _maroon, size: 52));
     }
-    return Image.network(
-      url,
-      fit: fit,
-      errorBuilder: (_, __, ___) => Container(color: Colors.white, alignment: Alignment.center, child: const Icon(Icons.broken_image, color: _maroon, size: 48)),
-      loadingBuilder: (context, child, progress) => progress == null ? child : const Center(child: CircularProgressIndicator(color: Colors.black, strokeWidth: 2)),
+    return CachedNetworkImage(
+  imageUrl: url,
+  fit: fit,
+      errorWidget: (_, url, __) => Container(color: Colors.white, alignment: Alignment.center, child: const Icon(Icons.broken_image, color: _maroon, size: 48)),
+      placeholder: (context, url) => const Center(child: CircularProgressIndicator(color: Colors.black, strokeWidth: 2)),
     );
   }
 
@@ -1094,11 +1095,11 @@ class _BeatSingleUserProfileScreenState extends State<BeatSingleUserProfileScree
         title: 'Photos',
         itemCount: _images.length,
         itemBuilder: (context, index) => InteractiveViewer(
-          child: Image.network(
-            _resolveMediaUrl(_images[index].profileImage),
-            fit: BoxFit.contain,
-            errorBuilder: (_, __, ___) => const Icon(Icons.broken_image, color: Colors.white, size: 60),
-          ),
+          child: CachedNetworkImage(
+  imageUrl: _resolveMediaUrl(_images[index].profileImage),
+  fit: BoxFit.contain,
+            errorWidget: (_, url, __) => const Icon(Icons.broken_image, color: Colors.white, size: 60),
+),
         ),
       ),
     );
@@ -1180,11 +1181,11 @@ class _BeatSingleUserProfileScreenState extends State<BeatSingleUserProfileScree
             final item = media[index];
             if (item.isVideo) return _NetworkVideoPlayer(url: _resolveMediaUrl(item.video));
             return InteractiveViewer(
-              child: Image.network(
-                _resolveMediaUrl(item.image),
-                fit: BoxFit.contain,
-                errorBuilder: (_, __, ___) => const Icon(Icons.broken_image, color: Colors.white, size: 60),
-              ),
+              child: CachedNetworkImage(
+  imageUrl: _resolveMediaUrl(item.image),
+  fit: BoxFit.contain,
+                errorWidget: (_, url, __) => const Icon(Icons.broken_image, color: Colors.white, size: 60),
+),
             );
           },
         ),

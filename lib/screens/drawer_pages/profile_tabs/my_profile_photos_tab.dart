@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:beatflirt/model/my_profile_model.dart';
 import 'package:beatflirt/Api_services/api_service.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 
 class PhotosTabNotifier extends Notifier<PhotosTabState> {
   @override
@@ -388,12 +389,12 @@ class _MyProfilePhotosTabState extends ConsumerState<MyProfilePhotosTab> {
                         width: double.infinity,
                         fit: BoxFit.cover,
                       )
-                    : Image.network(
-                        item.imageUrl,
-                        height: 150,
+                    : CachedNetworkImage(
+  imageUrl: item.imageUrl,
+  height: 150,
                         width: double.infinity,
                         fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) {
+                        errorWidget: (context, url, error) {
                           return Container(
                             height: 150,
                             width: double.infinity,
@@ -404,7 +405,7 @@ class _MyProfilePhotosTabState extends ConsumerState<MyProfilePhotosTab> {
                             ),
                           );
                         },
-                      ),
+),
               ),
               Positioned(
                 right: 6,

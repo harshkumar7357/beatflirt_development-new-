@@ -5,9 +5,13 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+
+import 'events_party_page.dart';
 
 /// Beat Flirt Event Details / Booking page ported from:
 /// https://beatflirtevent.com/event-details?event_id=NDE%3D
@@ -76,6 +80,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   late final BeatFlirtApi _api;
   final ImagePicker _picker = ImagePicker();
   final ScrollController _scroll = ScrollController();
+  final _paymentFormKey = GlobalKey<FormState>();
 
   final Color _primary = const Color(0xFF381522);
   final Color _pink = const Color(0xFFFF0068);
@@ -614,6 +619,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
               canCheckMembership: true,
               onCheck: () =>
                   _checkPrimaryMembership(_primaryMember.username.text),
+              isUsernameEditable: false,
             ),
             if (_profileType == 'couple')
               _memberForm(
@@ -733,6 +739,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     String? title,
     bool canCheckMembership = false,
     Future<void> Function()? onCheck,
+    bool isUsernameEditable = true,
   }) {
     return Padding(
       padding: const EdgeInsets.only(top: 12),
@@ -757,6 +764,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                         input.username,
                         'Username',
                         icon: Icons.alternate_email,
+                        readOnly: !isUsernameEditable,
                       ),
                     ),
                     if (canCheckMembership) ...[
@@ -1032,12 +1040,34 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Divider(height: 12),
-                  Text(
-                    'Assign guests (${assigned.length}/$capacity)',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 12,
-                    ),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          'Assign guests (${assigned.length}/$capacity)',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                      if (assigned.isEmpty) ...[
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            '* Please select at least one',
+                            style: TextStyle(
+                              color: _pink,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                            ),
+                            overflow: TextOverflow.visible,
+                            softWrap: true,
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                   const SizedBox(height: 8),
                   if (_roomUserArray.isEmpty)
@@ -1054,14 +1084,23 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                       runSpacing: 6,
                       children: _roomUserArray.map((guest) {
                         final username = _s(guest['username']);
+                        final fullName = _s(guest['full_name']);
+                        final email = _s(guest['email']);
+                        final mobile = _s(guest['mobile']);
                         final selected = _addRoomUserList.any(
                           (u) =>
                               _s(u['username']) == username &&
+                              _s(u['full_name']) == fullName &&
+                              _s(u['email']) == email &&
+                              _s(u['mobile']) == mobile &&
                               _s(u['room_id']) == room.id,
                         );
                         final usedElsewhere = _addRoomUserList.any(
                           (u) =>
                               _s(u['username']) == username &&
+                              _s(u['full_name']) == fullName &&
+                              _s(u['email']) == email &&
+                              _s(u['mobile']) == mobile &&
                               _s(u['room_id']) != room.id,
                         );
                         final disabled =
@@ -1074,7 +1113,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                           label: Text(
                             username.isEmpty
                                 ? _s(guest['full_name'], fallback: 'Guest')
-                                : username,
+                                : '$username (${_s(guest['full_name'])})',
                             style: const TextStyle(fontSize: 11),
                           ),
                           onSelected: disabled
@@ -1467,33 +1506,138 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     if (_infoRoomArray.isEmpty) return const Text('No rooms selected.');
     return Column(
       children: _infoRoomArray.map((r) {
+        final roomId = _s(r['room_id']);
+        final assigned = _addRoomUserList.where((u) => _s(u['room_id']) == roomId).toList();
+
         return Container(
-          margin: const EdgeInsets.only(bottom: 8),
-          padding: const EdgeInsets.all(10),
+          margin: const EdgeInsets.only(bottom: 12),
+          padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
             border: Border.all(color: Colors.black.withOpacity(.08)),
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(12),
           ),
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(flex: 1, child: Text('x${_s(r['qty'])}')),
-              Expanded(
-                flex: 4,
-                child: Text(
-                  _s(r['room_name']),
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
+              Row(
+                children: [
+                  Expanded(
+                    flex: 1,
+                    child: Text(
+                      'x${_s(r['qty'])}',
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                  Expanded(
+                    flex: 4,
+                    child: Text(
+                      _s(r['room_name']),
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                  Expanded(
+                    flex: 2,
+                    child: Text(_money(_toDouble(r['price']))),
+                  ),
+                  Expanded(
+                    flex: 2,
+                    child: Text(_money(_toDouble(r['fee']))),
+                  ),
+                  Expanded(
+                    flex: 2,
+                    child: Text(
+                      _money(_toDouble(r['amount'])),
+                      textAlign: TextAlign.end,
+                      style: TextStyle(color: _pink, fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                ],
               ),
-              Expanded(flex: 2, child: Text(_money(_toDouble(r['price'])))),
-              Expanded(flex: 2, child: Text(_money(_toDouble(r['fee'])))),
-              Expanded(
-                flex: 2,
-                child: Text(
-                  _money(_toDouble(r['amount'])),
-                  textAlign: TextAlign.end,
-                  style: TextStyle(color: _pink, fontWeight: FontWeight.w800),
+              if (assigned.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Container(
+                    width: 550,
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: Colors.grey.shade50,
+                      border: Border.all(color: Colors.grey.shade200),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4.0),
+                          child: Row(
+                            children: const [
+                              Expanded(flex: 3, child: Text('Name', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: Colors.black54))),
+                              Expanded(flex: 3, child: Text('Username', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: Colors.black54))),
+                              Expanded(flex: 4, child: Text('Email', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: Colors.black54))),
+                              Expanded(flex: 2, child: Text('ID Proof', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: Colors.black54), textAlign: TextAlign.center)),
+                            ],
+                          ),
+                        ),
+                        const Divider(height: 8),
+                        ...assigned.map((u) {
+                          final proofUrl = _resolveImageUrl(_s(u['id_proof']));
+                          return Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 6.0),
+                            child: Row(
+                              children: [
+                                Expanded(flex: 3, child: Text(_s(u['full_name']), style: const TextStyle(fontSize: 11))),
+                                Expanded(flex: 3, child: Text(_s(u['username']), style: const TextStyle(fontSize: 11))),
+                                Expanded(flex: 4, child: Text(_s(u['email']), style: const TextStyle(fontSize: 11))),
+                                Expanded(
+                                  flex: 2,
+                                  child: Center(
+                                    child: proofUrl.isEmpty
+                                        ? const Text('N/A', style: TextStyle(fontSize: 10, color: Colors.grey))
+                                        : ClipRRect(
+                                            borderRadius: BorderRadius.circular(4),
+                                            child: GestureDetector(
+                                              onTap: () {
+                                                showDialog<void>(
+                                                  context: context,
+                                                  builder: (_) => Dialog(
+                                                    backgroundColor: Colors.transparent,
+                                                    child: InteractiveViewer(
+                                                      child: CachedNetworkImage(
+                                                        imageUrl: proofUrl,
+                                                        placeholder: (_, __) => const Center(child: CircularProgressIndicator()),
+                                                        errorWidget: (_, __, ___) => const Icon(Icons.broken_image, size: 64, color: Colors.white),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                );
+                                              },
+                                              child: CachedNetworkImage(
+                                                imageUrl: proofUrl,
+                                                height: 24,
+                                                width: 36,
+                                                fit: BoxFit.cover,
+                                                placeholder: (_, __) => Container(
+                                                  height: 24,
+                                                  width: 36,
+                                                  color: Colors.grey.shade200,
+                                                  child: const Center(child: SizedBox(width: 8, height: 8, child: CircularProgressIndicator(strokeWidth: 1.5))),
+                                                ),
+                                                errorWidget: (_, __, ___) => const Icon(Icons.broken_image, size: 16),
+                                              ),
+                                            ),
+                                          ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        }).toList(),
+                      ],
+                    ),
+                  ),
                 ),
-              ),
+              ],
             ],
           ),
         );
@@ -1502,155 +1646,196 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   }
 
   Future<void> _showPaymentDialog() async {
+    bool dialogBusy = false;
     await showDialog<void>(
       context: context,
       barrierDismissible: false,
-      builder: (context) => Dialog(
-        insetPadding: const EdgeInsets.all(14),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 920),
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'Payment Details',
-                        style: TextStyle(
-                          color: _primary,
-                          fontSize: 22,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                    ),
-                    IconButton(
-                      onPressed: () => Navigator.pop(context),
-                      icon: const Icon(Icons.close),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'Secure Billing Information',
-                  style: TextStyle(
-                    color: _primary,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 14),
-                LayoutBuilder(
-                  builder: (context, c) {
-                    final two = c.maxWidth > 660;
-                    Widget row(Widget a, Widget b) => two
-                        ? Row(
-                            children: [
-                              Expanded(child: a),
-                              const SizedBox(width: 12),
-                              Expanded(child: b),
-                            ],
-                          )
-                        : Column(children: [a, const SizedBox(height: 12), b]);
-                    return Column(
-                      children: [
-                        row(
-                          _field(
-                            _cardNumber,
-                            'Card Number',
-                            keyboardType: TextInputType.number,
-                            maxLength: 16,
-                          ),
-                          _readonlyAmount(),
-                        ),
-                        const SizedBox(height: 12),
-                        row(_monthDropdown(), _yearDropdown()),
-                        const SizedBox(height: 12),
-                        row(
-                          _field(
-                            _cardCode,
-                            'CVV',
-                            keyboardType: TextInputType.number,
-                            maxLength: 4,
-                          ),
-                          _field(_firstName, 'First Name'),
-                        ),
-                        const SizedBox(height: 12),
-                        row(
-                          _field(_middleName, 'Middle Name'),
-                          _field(_lastName, 'Last Name'),
-                        ),
-                        const SizedBox(height: 12),
-                        row(
-                          _field(_address1, 'Address Line 1'),
-                          _field(_address2, 'Address Line 2 (Optional)'),
-                        ),
-                        const SizedBox(height: 12),
-                        row(_countryDropdown(), _stateDropdown()),
-                        const SizedBox(height: 12),
-                        row(
-                          _cityField(),
-                          _field(
-                            _pinCode,
-                            'Zip/Postal Code',
-                            keyboardType: TextInputType.number,
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        row(
-                          _field(
-                            _phone,
-                            'Phone Number',
-                            keyboardType: TextInputType.phone,
-                          ),
-                          const SizedBox.shrink(),
-                        ),
-                      ],
-                    );
-                  },
-                ),
-                const SizedBox(height: 18),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: _primary.withOpacity(.06),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Row(
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => Dialog(
+          insetPadding: const EdgeInsets.all(14),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 920),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
                     children: [
-                      Icon(Icons.lock_outline, size: 18),
-                      SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          'We support Visa, Mastercard, AMEX, Discover, JCB, and Diners Club.',
+                          'Payment Details',
+                          style: TextStyle(
+                            color: _primary,
+                            fontSize: 22,
+                            fontWeight: FontWeight.w900,
+                          ),
                         ),
+                      ),
+                      IconButton(
+                        onPressed: () => Navigator.pop(context),
+                        icon: const Icon(Icons.close),
                       ),
                     ],
                   ),
-                ),
-                const SizedBox(height: 18),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    style: _pinkButtonStyle(
-                      padding: const EdgeInsets.symmetric(vertical: 15),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Secure Billing Information',
+                    style: TextStyle(
+                      color: _primary,
+                      fontWeight: FontWeight.w800,
                     ),
-                    onPressed: _busy ? null : _savePayment,
-                    child: _busy
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                            ),
-                          )
-                        : const Text('AUTHORIZE & PAY NOW'),
                   ),
-                ),
-              ],
+                  const SizedBox(height: 14),
+                  Form(
+                    key: _paymentFormKey,
+                    child: LayoutBuilder(
+                      builder: (context, c) {
+                        final two = c.maxWidth > 660;
+                        Widget row(Widget a, Widget b) => two
+                            ? Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Expanded(child: a),
+                                  const SizedBox(width: 12),
+                                  Expanded(child: b),
+                                ],
+                              )
+                            : Column(children: [a, const SizedBox(height: 12), b]);
+                        return Column(
+                          children: [
+                            row(
+                              _field(
+                                _cardNumber,
+                                'Card Number *',
+                                keyboardType: TextInputType.number,
+                                maxLength: 16,
+                                validator: (v) => !_digitsExact(v ?? '', 16) ? 'Card number must be 16 digits' : null,
+                              ),
+                              _readonlyAmount(),
+                            ),
+                            const SizedBox(height: 12),
+                            row(_monthDropdown(setDialogState), _yearDropdown(setDialogState)),
+                            const SizedBox(height: 12),
+                            row(
+                              _field(
+                                _cardCode,
+                                'CVV *',
+                                keyboardType: TextInputType.number,
+                                maxLength: 4,
+                                validator: (v) => !_digitsExact(v ?? '', 3) && !_digitsExact(v ?? '', 4) ? 'CVV must be 3 or 4 digits' : null,
+                              ),
+                              _field(
+                                _firstName,
+                                'First Name *',
+                                validator: (v) => !_alphaSpacesRequired(v ?? '') ? 'First name is required (letters only)' : null,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            row(
+                              _field(
+                                _middleName,
+                                'Middle Name',
+                                validator: (v) => (v != null && v.trim().isNotEmpty && !_alphaSpacesRequired(v)) ? 'Middle name must contain letters only' : null,
+                              ),
+                              _field(
+                                _lastName,
+                                'Last Name *',
+                                validator: (v) => !_alphaSpacesRequired(v ?? '') ? 'Last name is required (letters only)' : null,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            row(
+                              _field(
+                                _address1,
+                                'Address Line 1 *',
+                                validator: (v) => (v == null || v.trim().isEmpty) ? 'Address line 1 is required' : null,
+                              ),
+                              _field(_address2, 'Address Line 2 (Optional)'),
+                            ),
+                            const SizedBox(height: 12),
+                            row(_countryDropdown(setDialogState), _stateDropdown(setDialogState)),
+                            const SizedBox(height: 12),
+                            row(
+                              _cityField(setDialogState),
+                              _field(
+                                _pinCode,
+                                'Zip/Postal Code *',
+                                keyboardType: TextInputType.number,
+                                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                                validator: (v) => (v == null || v.trim().isEmpty || int.tryParse(v.trim()) == null) ? 'Zip/postal code must contain digits only' : null,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            row(
+                              _field(
+                                _phone,
+                                'Phone Number *',
+                                keyboardType: TextInputType.phone,
+                                inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9+\s-]'))],
+                                validator: (v) => !_digitsBetween(v ?? '', 8, 10) ? 'Phone number must be 8 to 10 digits' : null,
+                              ),
+                              const SizedBox.shrink(),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: _primary.withOpacity(.06),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Row(
+                      children: [
+                        Icon(Icons.lock_outline, size: 18),
+                        SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'We support Visa, Mastercard, AMEX, Discover, JCB, and Diners Club.',
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      style: _pinkButtonStyle(
+                        padding: const EdgeInsets.symmetric(vertical: 15),
+                      ),
+                      onPressed: dialogBusy
+                          ? null
+                          : () async {
+                              if (dialogBusy) return;
+                              setDialogState(() => dialogBusy = true);
+                              try {
+                                await _savePayment();
+                              } finally {
+                                if (mounted) {
+                                  setDialogState(() => dialogBusy = false);
+                                }
+                              }
+                            },
+                      child: dialogBusy
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Text('AUTHORIZE & PAY NOW'),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -1666,7 +1851,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     );
   }
 
-  Widget _monthDropdown() {
+  Widget _monthDropdown(StateSetter setDialogState) {
     const months = <String, String>{
       '01': '01 - January',
       '02': '02 - February',
@@ -1682,87 +1867,135 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       '12': '12 - December',
     };
     return DropdownButtonFormField<String>(
+      isExpanded: true,
       value: _billingMonth,
-      decoration: _inputDecoration('Expiration Month'),
+      decoration: _inputDecoration('Expiration Month *'),
+      validator: (v) => v == null ? 'Expiration month is required' : null,
       items: months.entries
-          .map((e) => DropdownMenuItem(value: e.key, child: Text(e.value)))
+          .map((e) => DropdownMenuItem(value: e.key, child: Text(e.value, overflow: TextOverflow.ellipsis)))
           .toList(),
-      onChanged: (v) => setState(() => _billingMonth = v),
+      onChanged: (v) {
+        setDialogState(() => _billingMonth = v);
+        setState(() => _billingMonth = v);
+      },
     );
   }
 
-  Widget _yearDropdown() {
+  Widget _yearDropdown(StateSetter setDialogState) {
     final years = List.generate(20, (i) => (_currentYear + i).toString());
     return DropdownButtonFormField<String>(
+      isExpanded: true,
       value: _billingYear,
-      decoration: _inputDecoration('Expiration Year'),
+      decoration: _inputDecoration('Expiration Year *'),
+      validator: (v) => v == null ? 'Expiration year is required' : null,
       items: years
-          .map((y) => DropdownMenuItem(value: y, child: Text(y)))
+          .map((y) => DropdownMenuItem(value: y, child: Text(y, overflow: TextOverflow.ellipsis)))
           .toList(),
-      onChanged: (v) => setState(() => _billingYear = v),
+      onChanged: (v) {
+        setDialogState(() => _billingYear = v);
+        setState(() => _billingYear = v);
+      },
     );
   }
 
-  Widget _countryDropdown() {
+  Widget _countryDropdown(StateSetter setDialogState) {
     return DropdownButtonFormField<String>(
+      isExpanded: true,
       value: _billingCountryId,
-      decoration: _inputDecoration('Country'),
+      decoration: _inputDecoration('Country *'),
+      validator: (v) => v == null ? 'Country is required' : null,
       items: _countries
           .map(
             (c) => DropdownMenuItem(
               value: _s(c['id']),
-              child: Text(_s(c['name'])),
+              child: Text(_s(c['name']), overflow: TextOverflow.ellipsis),
             ),
           )
           .toList(),
       onChanged: (v) async {
+        setDialogState(() {
+          _billingCountryId = v;
+          _billingStateId = null;
+          _states = [];
+          _cities = [];
+        });
         setState(() {
           _billingCountryId = v;
           _billingStateId = null;
           _states = [];
           _cities = [];
         });
-        if (v != null) await _getState(v);
+        if (v != null) {
+          await _getState(v);
+          setDialogState(() {});
+        }
       },
     );
   }
 
-  Widget _stateDropdown() {
+  Widget _stateDropdown(StateSetter setDialogState) {
+    final hasMatch = _states.any((s) => _s(s['id']) == _billingStateId);
+    final selectedValue = hasMatch ? _billingStateId : null;
+
     return DropdownButtonFormField<String>(
-      value: _billingStateId,
-      decoration: _inputDecoration('State'),
+      isExpanded: true,
+      value: selectedValue,
+      decoration: _inputDecoration('State *'),
+      validator: (v) => v == null ? 'State is required' : null,
       items: _states
           .map(
             (s) => DropdownMenuItem(
               value: _s(s['id']),
-              child: Text(_s(s['name'])),
+              child: Text(_s(s['name']), overflow: TextOverflow.ellipsis),
             ),
           )
           .toList(),
       onChanged: (v) async {
+        setDialogState(() {
+          _billingStateId = v;
+          _cities = [];
+        });
         setState(() {
           _billingStateId = v;
           _cities = [];
         });
-        if (v != null) await _getCity(v);
+        if (v != null) {
+          await _getCity(v);
+          setDialogState(() {});
+        }
       },
     );
   }
 
-  Widget _cityField() {
-    if (_cities.isEmpty) return _field(_city, 'City');
+  Widget _cityField(StateSetter setDialogState) {
+    if (_cities.isEmpty) {
+      return _field(
+        _city,
+        'City *',
+        validator: (v) => !_alphaSpacesRequired(v ?? '') ? 'City is required (letters only)' : null,
+      );
+    }
+    final currentValue = _city.text.isEmpty ? null : _city.text;
+    final hasMatch = _cities.any((c) => _s(c['name']) == currentValue);
+    final selectedValue = hasMatch ? currentValue : null;
+
     return DropdownButtonFormField<String>(
-      value: _city.text.isEmpty ? null : _city.text,
-      decoration: _inputDecoration('City'),
+      isExpanded: true,
+      value: selectedValue,
+      decoration: _inputDecoration('City *'),
+      validator: (v) => v == null ? 'City is required' : null,
       items: _cities
           .map(
             (c) => DropdownMenuItem(
               value: _s(c['name']),
-              child: Text(_s(c['name'])),
+              child: Text(_s(c['name']), overflow: TextOverflow.ellipsis),
             ),
           )
           .toList(),
-      onChanged: (v) => setState(() => _city.text = v ?? ''),
+      onChanged: (v) {
+        setDialogState(() => _city.text = v ?? '');
+        setState(() => _city.text = v ?? '');
+      },
     );
   }
 
@@ -1845,14 +2078,23 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     TextInputType? keyboardType,
     int? maxLength,
     bool compact = false,
+    FormFieldValidator<String>? validator,
+    bool readOnly = false,
+    List<TextInputFormatter>? inputFormatters,
   }) {
     return TextFormField(
       controller: controller,
       keyboardType: keyboardType,
       maxLength: maxLength,
+      validator: validator,
+      readOnly: readOnly,
+      inputFormatters: inputFormatters,
+      style: TextStyle(color: readOnly ? Colors.grey : Colors.black),
       decoration: _inputDecoration(label, prefixIcon: icon == null ? null : Icon(icon, color: Colors.black87)).copyWith(
         counterText: '',
         isDense: compact,
+        fillColor: readOnly ? Colors.grey.shade100 : Colors.white,
+        filled: readOnly,
       ),
     );
   }
@@ -1931,24 +2173,22 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
         ),
       );
     }
-    return Image.network(
-      url,
-      fit: fit,
-      errorBuilder: (_, __, ___) => Container(
+    return CachedNetworkImage(
+  imageUrl: url,
+  fit: fit,
+      errorWidget: (_, url, __) => Container(
         color: _primary.withOpacity(.08),
         child: Icon(
           Icons.broken_image_outlined,
           color: _primary.withOpacity(.5),
         ),
       ),
-      loadingBuilder: (context, child, progress) => progress == null
-          ? child
-          : Container(
-              color: _primary.withOpacity(.05),
-              child: const Center(
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
-            ),
+      placeholder: (context, url) => Container(
+        color: _primary.withOpacity(.05),
+        child: const Center(
+          child: CircularProgressIndicator(strokeWidth: 2),
+        ),
+      ),
     );
   }
 
@@ -2177,15 +2417,45 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       MemberInput m,
       String label, {
       bool require = true,
+      bool isPrimary = false,
+      bool isPartner = false,
     }) {
       if (!require && m.isEmpty) return null;
+
+      if (m.fullName.text.trim().isEmpty ||
+          m.username.text.trim().isEmpty ||
+          m.email.text.trim().isEmpty ||
+          m.mobile.text.trim().isEmpty ||
+          m.idProof.trim().isEmpty) {
+        return 'Please fill all required fields';
+      }
+
       if (!_validFullName(m.fullName.text))
-        return '$label full name is required and cannot start/end with spaces';
-      if (m.username.text.trim().isEmpty) return '$label username is required';
-      if (m.email.text.trim().isEmpty) return '$label email is required';
+        return '$label full name cannot start/end with spaces';
       if (!_digitsBetween(m.mobile.text, 8, 10))
         return '$label mobile must be 8 to 10 digits';
-      if (m.idProof.trim().isEmpty) return '$label ID proof is required';
+
+      if (!isPrimary && !isPartner) {
+        final guestUsername = m.username.text.trim().toLowerCase();
+        final primaryUsername = (_joinMember ? _primaryMember.username.text.trim() : _s(_user?['username'])).toLowerCase();
+        if (guestUsername.isNotEmpty && primaryUsername.isNotEmpty && guestUsername == primaryUsername) {
+          return 'Guest username cannot be the same as the primary member\'s username.';
+        }
+
+        final guestEmail = m.email.text.trim().toLowerCase();
+        final primaryEmail = (_joinMember ? _primaryMember.email.text.trim() : _s(_user?['email'])).toLowerCase();
+        final partnerEmail = (_joinMember && _profileType == 'couple' ? _partner.email.text.trim() : '').toLowerCase();
+
+        if (guestEmail.isNotEmpty) {
+          if (primaryEmail.isNotEmpty && guestEmail == primaryEmail) {
+            return 'Guest email cannot be the same as the primary member\'s email.';
+          }
+          if (partnerEmail.isNotEmpty && guestEmail == partnerEmail) {
+            return 'Guest email cannot be the same as the partner member\'s email.';
+          }
+        }
+      }
+
       return null;
     }
 
@@ -2204,6 +2474,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       final primaryError = memberValidationError(
         _primaryMember,
         'Primary member',
+        isPrimary: true,
       );
       if (primaryError != null) {
         if (!silent) _snack(primaryError, error: true);
@@ -2211,7 +2482,11 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       }
       users.add(payload(_primaryMember));
       if (_profileType == 'couple') {
-        final partnerError = memberValidationError(_partner, 'Partner member');
+        final partnerError = memberValidationError(
+          _partner,
+          'Partner member',
+          isPartner: true,
+        );
         if (partnerError != null) {
           if (!silent) _snack(partnerError, error: true);
           return;
@@ -2249,16 +2524,67 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       users.add(payload(_coupleGuests[i].second));
     }
 
-    final names = users
-        .map((u) => _s(u['username']))
-        .where((u) => u.isNotEmpty)
-        .toList();
-    if (names.toSet().length != names.length) {
-      if (!silent)
+    // Enforce unique usernames, except that partners within the same couple can share the same username.
+    final List<String> singleNames = [];
+    for (final sg in _singleGuests) {
+      final name = sg.username.text.trim();
+      if (name.isNotEmpty) singleNames.add(name);
+    }
+
+    final List<List<String>> coupleNamesList = [];
+    for (final cg in _coupleGuests) {
+      final cNames = <String>[];
+      final first = cg.first.username.text.trim();
+      final second = cg.second.username.text.trim();
+      if (first.isNotEmpty) cNames.add(first);
+      if (second.isNotEmpty) cNames.add(second);
+      coupleNamesList.add(cNames);
+    }
+
+    bool hasDuplicate = false;
+    // 1. Check duplicate among single guests
+    if (singleNames.toSet().length != singleNames.length) {
+      hasDuplicate = true;
+    }
+
+    // 2. Check if any single guest shares a username with any couple guest
+    if (!hasDuplicate) {
+      for (final sName in singleNames) {
+        for (final cNames in coupleNamesList) {
+          if (cNames.contains(sName)) {
+            hasDuplicate = true;
+            break;
+          }
+        }
+        if (hasDuplicate) break;
+      }
+    }
+
+    // 3. Check if different couples share usernames (partners in the same couple can share)
+    if (!hasDuplicate) {
+      for (int i = 0; i < coupleNamesList.length; i++) {
+        final currentCouple = coupleNamesList[i];
+        for (int j = i + 1; j < coupleNamesList.length; j++) {
+          final otherCouple = coupleNamesList[j];
+          for (final name in currentCouple) {
+            if (otherCouple.contains(name)) {
+              hasDuplicate = true;
+              break;
+            }
+          }
+          if (hasDuplicate) break;
+        }
+        if (hasDuplicate) break;
+      }
+    }
+
+    if (hasDuplicate) {
+      if (!silent) {
         _snack(
           'Username already used. Please use unique username.',
           error: true,
         );
+      }
       return;
     }
 
@@ -2312,8 +2638,15 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
         .where((u) => _s(u['room_id']) == room.id)
         .length;
     final username = _s(guest['username']);
+    final fullName = _s(guest['full_name']);
+    final email = _s(guest['email']);
+    final mobile = _s(guest['mobile']);
     if (_addRoomUserList.any(
-      (u) => _s(u['username']) == username && _s(u['room_id']) != room.id,
+      (u) => _s(u['username']) == username &&
+             _s(u['full_name']) == fullName &&
+             _s(u['email']) == email &&
+             _s(u['mobile']) == mobile &&
+             _s(u['room_id']) != room.id,
     )) {
       _snack('Please add same user in same room', error: true);
       return;
@@ -2341,6 +2674,9 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       () => _addRoomUserList.removeWhere(
         (u) =>
             _s(u['username']) == _s(guest['username']) &&
+            _s(u['full_name']) == _s(guest['full_name']) &&
+            _s(u['email']) == _s(guest['email']) &&
+            _s(u['mobile']) == _s(guest['mobile']) &&
             _s(u['room_id']) == room.id,
       ),
     );
@@ -2546,26 +2882,95 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       if (_isOk(res)) {
         final list = _asMapList(res['data']);
         final data = list.isNotEmpty ? list.first : <String, dynamic>{};
+        final descriptionText = _stripHtml(_s(data['description']))
+            .replaceAll(RegExp(r'(\r?\n\s*){2,}'), '\n\n')
+            .trim();
         if (!mounted) return;
         await showDialog<void>(
           context: context,
-          builder: (context) => AlertDialog(
-            title: Text(_s(data['title'], fallback: 'Terms & Conditions')),
-            content: SizedBox(
-              width: 680,
-              child: SingleChildScrollView(
-                child: Text(
-                  _stripHtml(_s(data['description'])),
-                  style: const TextStyle(height: 1.35),
-                ),
+          barrierDismissible: true,
+          builder: (context) => Dialog(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 650, maxHeight: 650),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Container(
+                    color: _primary,
+                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            _s(data['title'], fallback: 'Terms & Conditions'),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          onPressed: () => Navigator.pop(context),
+                          icon: const Icon(Icons.close, color: Colors.white70),
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Flexible(
+                    child: Container(
+                      color: _softBg,
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(12),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withOpacity(0.04),
+                              blurRadius: 10,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
+                        ),
+                        padding: const EdgeInsets.all(16),
+                        child: SingleChildScrollView(
+                          child: Text(
+                            descriptionText,
+                            style: TextStyle(
+                              height: 1.5,
+                              fontSize: 14.5,
+                              color: Colors.grey.shade800,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Container(
+                    color: Colors.white,
+                    padding: const EdgeInsets.all(16),
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: ElevatedButton(
+                        style: _pinkButtonStyle(
+                          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                        ),
+                        onPressed: () => Navigator.pop(context),
+                        child: const Text('I UNDERSTAND'),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('CLOSE'),
-              ),
-            ],
           ),
         );
       } else {
@@ -2578,9 +2983,9 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   }
 
   Future<void> _savePayment() async {
-    final error = _validatePaymentForm();
-    if (error != null) {
-      _snack(error, error: true);
+    if (_busy) return;
+    if (!_paymentFormKey.currentState!.validate()) {
+      _snack('Please fix the validation errors in the payment details.', error: true);
       return;
     }
     final payload = {
@@ -2623,9 +3028,57 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     await _runBusy(() async {
       final res = await _api.post('/payment/book_event', payload);
       if (_isOk(res)) {
-        if (mounted) Navigator.maybePop(context);
+        final txId = res['transaction_id']?.toString() ?? '';
+        if (txId.isNotEmpty) {
+          try {
+            await _api.post('/payment/getTransactionDetails', {'transactionId': txId});
+          } catch (e) {
+            debugPrint('⚠️ getTransactionDetails call failed/returned error: $e');
+          }
+        }
+        final bool isPartial = _selectedPaymentType?.paymentType != '100';
+        if (mounted) {
+          // Pop payment dialog
+          Navigator.maybePop(context);
+          setState(() {
+            _showReview = false;
+            _memberConfirmed = false;
+            _joinMember = false;
+            _acceptedTerms = false;
+            _promoApplied = false;
+            _singleGuests.clear();
+            _coupleGuests.clear();
+            _bookingUsers.clear();
+            _roomUserArray.clear();
+            _addRoomUserList.clear();
+            _infoRoomArray.clear();
+            _addAdditionalNightList.clear();
+            _addPartialPaymentList.clear();
+            _promoCtrl.clear();
+            _cardNumber.clear();
+            _cardCode.clear();
+            _firstName.clear();
+            _middleName.clear();
+            _lastName.clear();
+            _address1.clear();
+            _address2.clear();
+            _city.clear();
+            _pinCode.clear();
+            _phone.clear();
+            _billingCountryId = null;
+            _billingStateId = null;
+            _billingMonth = null;
+            _billingYear = null;
+          });
+          _initialLoad();
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(
+              builder: (_) => PaymentSuccessScreen(isPartial: isPartial),
+            ),
+          );
+        }
         widget.onPaymentSuccess?.call(res);
-        _snack('Payment successful');
       } else if (_s(res['status']) == '4041') {
         if (mounted) Navigator.maybePop(context);
         widget.onPaymentFailed?.call(res);
@@ -2676,9 +3129,9 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   void _snack(String message, {bool error = false}) {
     if (!mounted || message.isEmpty) return;
     CustomSnackbar.show(
-          'Notification',
+          error ? 'Error' : 'Notification',
           message,
-          isError: false,
+          isError: error,
         );
   }
 
@@ -2686,6 +3139,107 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       _s(res['status']) == '200' || res['status'] == 200;
   bool _requiresToken(Map<String, dynamic> res) =>
       _s(res['message']).toLowerCase().contains('token');
+}
+
+class PaymentSuccessScreen extends StatelessWidget {
+  final bool isPartial;
+
+  const PaymentSuccessScreen({super.key, required this.isPartial});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFFFF0F5),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24.0),
+          child: Container(
+            constraints: const BoxConstraints(maxWidth: 500),
+            child: Card(
+              color: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(24),
+              ),
+              elevation: 4,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 80,
+                      height: 80,
+                      decoration: const BoxDecoration(
+                        color: Color(0xFFE8F5E9),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Center(
+                        child: Icon(
+                          Icons.check_circle_outline,
+                          color: Color(0xFF4CAF50),
+                          size: 54,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    const Text(
+                      'Payment Successful!',
+                      style: TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.black87,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      isPartial
+                          ? 'Thank you for your partial payment. Your booking is confirmed. Your QR code will be issued once the balance is paid in full. You can make the remaining payment anytime.'
+                          : 'Thank you for your full payment.\nYour booking is confirmed and your\ntickets are ready!',
+                      style: const TextStyle(
+                        fontSize: 15,
+                        color: Colors.black54,
+                        height: 1.4,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 28),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 50,
+                      child: ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF1F0025),
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(30),
+                          ),
+                          elevation: 0,
+                        ),
+                        onPressed: () {
+                          Navigator.pushReplacement(
+                            context,
+                            MaterialPageRoute(builder: (_) => const EventsListScreen()),
+                          );
+                        },
+                        child: const Text(
+                          'Go to My Events',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class BeatFlirtApi {
@@ -3013,4 +3567,20 @@ String _mimeFromName(String name) {
   if (lower.endsWith('.webp')) return 'image/webp';
   if (lower.endsWith('.gif')) return 'image/gif';
   return 'image/jpeg';
+}
+
+String _resolveImageUrl(String path) {
+  final clean = path.trim();
+  if (clean.isEmpty) return '';
+  if (clean.startsWith('http://') || clean.startsWith('https://')) {
+    return clean;
+  }
+  if (clean.startsWith('data:image')) {
+    return clean;
+  }
+  final baseUrl = 'https://app.beatflirtevent.com';
+  if (clean.startsWith('/')) {
+    return '$baseUrl$clean';
+  }
+  return '$baseUrl/$clean';
 }

@@ -7,6 +7,7 @@ import 'package:beatflirt/model/friend_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 
 const String _webBase = 'https://beatflirtevent.com/';
 const String _apiBase = 'https://app.beatflirtevent.com/App';
@@ -412,12 +413,12 @@ class _FriendRequestsPageState extends State<FriendRequestsPage> {
                       onTap: () => _chat(user),
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(4),
-                        child: Image.network(
-                          _webAsset('assets/img/icons/chat.jpg'),
-                          width: 30,
+                        child: CachedNetworkImage(
+  imageUrl: _webAsset('assets/img/icons/chat.jpg'),
+  width: 30,
                           height: 30,
-                          errorBuilder: (_, __, ___) => const Icon(Icons.chat_bubble, color: Colors.white),
-                        ),
+                          errorWidget: (_, url, __) => const Icon(Icons.chat_bubble, color: Colors.white),
+),
                       ),
                     ),
                   const Spacer(),
@@ -518,11 +519,11 @@ class _FriendRequestsPageState extends State<FriendRequestsPage> {
             padding: const EdgeInsets.all(20),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(4),
-              child: Image.network(
-                _webAsset('assets/img/celebrity/bg-logo.jpg'),
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => const Icon(Icons.lock, color: Colors.white, size: 54),
-              ),
+              child: CachedNetworkImage(
+  imageUrl: _webAsset('assets/img/celebrity/bg-logo.jpg'),
+  fit: BoxFit.cover,
+                errorWidget: (_, url, __) => const Icon(Icons.lock, color: Colors.white, size: 54),
+),
             ),
           ),
         ),
@@ -588,15 +589,12 @@ class _FriendRequestsPageState extends State<FriendRequestsPage> {
     if (url.isEmpty) {
       return Container(color: Colors.white, alignment: Alignment.center, child: const Icon(Icons.person, color: _maroon, size: 46));
     }
-    return Image.network(
-      url,
-      fit: fit,
-      errorBuilder: (_, __, ___) => Container(color: Colors.white, alignment: Alignment.center, child: const Icon(Icons.person, color: _maroon, size: 46)),
-      loadingBuilder: (context, child, loading) {
-        if (loading == null) return child;
-        return const Center(child: CircularProgressIndicator(strokeWidth: 2, color: _maroon));
-      },
-    );
+    return CachedNetworkImage(
+  imageUrl: url,
+  fit: fit,
+      errorWidget: (_, url, __) => Container(color: Colors.white, alignment: Alignment.center, child: const Icon(Icons.person, color: _maroon, size: 46)),
+      placeholder: (context, url) => const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+);
   }
 
   Widget _errorBox(String message) {
