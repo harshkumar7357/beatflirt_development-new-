@@ -813,7 +813,7 @@ class _EventTicketScreenState extends State<EventTicketScreen> {
               ),
               Padding(
                 padding: const EdgeInsets.all(8.0),
-                child: Text(_s(n['day']) + ' - ' + _s(n['date']), style: const TextStyle(fontSize: 12)),
+                child: Text('${_s(n['day'])} - ${_s(n['date'])}', style: const TextStyle(fontSize: 12)),
               ),
               Padding(
                 padding: const EdgeInsets.all(8.0),

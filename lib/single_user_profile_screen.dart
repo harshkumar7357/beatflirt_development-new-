@@ -22,7 +22,7 @@ String _resolveMediaUrl(String raw) {
   if (value.startsWith('http://') || value.startsWith('https://')) return value;
   if (value.startsWith('//')) return 'https:$value';
   if (value.startsWith('assets/')) return '$_webBase$value';
-  if (value.startsWith('/assets/')) return '${_webBase}${value.substring(1)}';
+  if (value.startsWith('/assets/')) return '$_webBase${value.substring(1)}';
   if (value.startsWith('/')) return 'https://app.beatflirtevent.com$value';
   return '$_apiAssetBase$value';
 }
@@ -1083,7 +1083,7 @@ class _BeatSingleUserProfileScreenState extends State<BeatSingleUserProfileScree
     return CachedNetworkImage(
   imageUrl: url,
   fit: fit,
-      errorWidget: (_, url, __) => Container(color: Colors.white, alignment: Alignment.center, child: const Icon(Icons.broken_image, color: _maroon, size: 48)),
+      errorWidget: (_, url, _) => Container(color: Colors.white, alignment: Alignment.center, child: const Icon(Icons.broken_image, color: _maroon, size: 48)),
       placeholder: (context, url) => const Center(child: CircularProgressIndicator(color: Colors.black, strokeWidth: 2)),
     );
   }
@@ -1098,7 +1098,7 @@ class _BeatSingleUserProfileScreenState extends State<BeatSingleUserProfileScree
           child: CachedNetworkImage(
   imageUrl: _resolveMediaUrl(_images[index].profileImage),
   fit: BoxFit.contain,
-            errorWidget: (_, url, __) => const Icon(Icons.broken_image, color: Colors.white, size: 60),
+            errorWidget: (_, url, _) => const Icon(Icons.broken_image, color: Colors.white, size: 60),
 ),
         ),
       ),
@@ -1184,7 +1184,7 @@ class _BeatSingleUserProfileScreenState extends State<BeatSingleUserProfileScree
               child: CachedNetworkImage(
   imageUrl: _resolveMediaUrl(item.image),
   fit: BoxFit.contain,
-                errorWidget: (_, url, __) => const Icon(Icons.broken_image, color: Colors.white, size: 60),
+                errorWidget: (_, url, _) => const Icon(Icons.broken_image, color: Colors.white, size: 60),
 ),
             );
           },

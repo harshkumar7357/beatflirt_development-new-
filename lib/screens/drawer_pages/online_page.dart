@@ -25,7 +25,7 @@ String _resolveMediaUrl(String raw) {
   if (value.startsWith('http://') || value.startsWith('https://')) return value;
   if (value.startsWith('//')) return 'https:$value';
   if (value.startsWith('assets/')) return '$_webBase$value';
-  if (value.startsWith('/assets/')) return '${_webBase}${value.substring(1)}';
+  if (value.startsWith('/assets/')) return '$_webBase${value.substring(1)}';
   if (value.startsWith('/')) return 'https://app.beatflirtevent.com$value';
   return '$_apiAssetBase$value';
 }
@@ -968,7 +968,7 @@ class _OnlinePageState extends State<OnlinePage> {
   imageUrl: _webAsset('assets/img/icons/chat.jpg'),
   width: 30,
                         height: 30,
-                        errorWidget: (_, url, __) => const Icon(Icons.chat_bubble, color: Colors.white),
+                        errorWidget: (_, url, _) => const Icon(Icons.chat_bubble, color: Colors.white),
 ),
                     ),
                   ),
@@ -1052,7 +1052,7 @@ class _OnlinePageState extends State<OnlinePage> {
               child: CachedNetworkImage(
   imageUrl: _webAsset('assets/img/lock.svg'),
   fit: BoxFit.contain,
-                errorWidget: (_, url, __) => const Icon(Icons.lock, color: Colors.white, size: 54),
+                errorWidget: (_, url, _) => const Icon(Icons.lock, color: Colors.white, size: 54),
 ),
             ),
           ),
@@ -1187,7 +1187,7 @@ class _OnlinePageState extends State<OnlinePage> {
     return CachedNetworkImage(
   imageUrl: url,
   fit: fit,
-      errorWidget: (_, url, __) => Container(
+      errorWidget: (_, url, _) => Container(
         color: Colors.white,
         alignment: Alignment.center,
         child: const Icon(Icons.person, color: _maroon, size: 46),
@@ -1209,7 +1209,7 @@ class _OnlinePageState extends State<OnlinePage> {
           child: CachedNetworkImage(
   imageUrl: _resolveMediaUrl(user.images[index].profileImage),
   fit: BoxFit.contain,
-            errorWidget: (_, url, __) => const Icon(Icons.broken_image, color: Colors.white, size: 60),
+            errorWidget: (_, url, _) => const Icon(Icons.broken_image, color: Colors.white, size: 60),
 ),
         ),
       ),

@@ -696,7 +696,7 @@ class _ValidationPageState extends State<ValidationPage> {
                         value: value,
                         groupValue: draft.type,
                         activeColor: Colors.white,
-                        fillColor: MaterialStateProperty.all(Colors.white),
+                        fillColor: WidgetStateProperty.all(Colors.white),
                         onChanged: (v) {
                           setModalState(() {
                             draft = draft.copyWith(type: v);
@@ -1286,17 +1286,15 @@ class _ValidationPageState extends State<ValidationPage> {
             padding: const EdgeInsets.all(20),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(4),
-              child: CachedNetworkImage(
-  imageUrl: _webAsset('assets/img/celebrity/bg-logo.jpg'),
-  fit: BoxFit.cover,
-                errorWidget: (context, url, error) {
-                  return const Icon(
-                    Icons.lock,
-                    color: Colors.white,
-                    size: 54,
-                  );
-                },
-),
+              child: Image.asset(
+                'assets/logo/lock.jpg',
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stackTrace) => const Icon(
+                  Icons.lock,
+                  color: Colors.white,
+                  size: 54,
+                ),
+              ),
             ),
           ),
         ),

@@ -54,7 +54,7 @@ class BeatMembershipLockedCard extends StatelessWidget {
     this.logoWidth = 240,
     this.logoHeight = 300,
     this.borderRadius = 20,
-    this.backgroundImagePath = 'assets/img/celebrity/bg-logo.jpg',
+    this.backgroundImagePath = 'assets/logo/lock.jpg',
   });
 
   final VoidCallback? onPurchase;
@@ -102,15 +102,15 @@ class BeatMembershipLockedCard extends StatelessWidget {
             padding: const EdgeInsets.all(20),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(4),
-              child: CachedNetworkImage(
-  imageUrl: beatWebAsset(backgroundImagePath),
-  fit: BoxFit.cover,
-                errorWidget: (_, url, __) => const Icon(
+              child: Image.asset(
+                backgroundImagePath,
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stackTrace) => const Icon(
                   Icons.lock,
                   color: Colors.white,
                   size: 54,
                 ),
-),
+              ),
             ),
           ),
         ),

@@ -22,7 +22,7 @@ String _resolveMediaUrl(String raw) {
   if (value.startsWith('http://') || value.startsWith('https://')) return value;
   if (value.startsWith('//')) return 'https:$value';
   if (value.startsWith('assets/')) return '$_webBase$value';
-  if (value.startsWith('/assets/')) return '${_webBase}${value.substring(1)}';
+  if (value.startsWith('/assets/')) return '$_webBase${value.substring(1)}';
   if (value.startsWith('/')) return 'https://app.beatflirtevent.com$value';
   return '$_apiAssetBase$value';
 }
@@ -437,7 +437,7 @@ class _FriendRequestsPageState extends State<FriendRequestsPage> {
   imageUrl: _webAsset('assets/img/icons/chat.jpg'),
   width: 30,
                           height: 30,
-                          errorWidget: (_, url, __) => const Icon(Icons.chat_bubble, color: Colors.white),
+                          errorWidget: (_, url, _) => const Icon(Icons.chat_bubble, color: Colors.white),
 ),
                       ),
                     ),
@@ -539,11 +539,15 @@ class _FriendRequestsPageState extends State<FriendRequestsPage> {
             padding: const EdgeInsets.all(20),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(4),
-              child: CachedNetworkImage(
-  imageUrl: _webAsset('assets/img/celebrity/bg-logo.jpg'),
-  fit: BoxFit.cover,
-                errorWidget: (_, url, __) => const Icon(Icons.lock, color: Colors.white, size: 54),
-),
+              child: Image.asset(
+                'assets/logo/lock.jpg',
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stackTrace) => const Icon(
+                  Icons.lock,
+                  color: Colors.white,
+                  size: 54,
+                ),
+              ),
             ),
           ),
         ),
@@ -612,7 +616,7 @@ class _FriendRequestsPageState extends State<FriendRequestsPage> {
     return CachedNetworkImage(
   imageUrl: url,
   fit: fit,
-      errorWidget: (_, url, __) => Container(color: Colors.white, alignment: Alignment.center, child: const Icon(Icons.person, color: _maroon, size: 46)),
+      errorWidget: (_, url, _) => Container(color: Colors.white, alignment: Alignment.center, child: const Icon(Icons.person, color: _maroon, size: 46)),
       placeholder: (context, url) => const Center(child: CircularProgressIndicator(strokeWidth: 2)),
 );
   }

@@ -80,6 +80,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   late final BeatFlirtApi _api;
   final ImagePicker _picker = ImagePicker();
   final ScrollController _scroll = ScrollController();
+  final GlobalKey _roomPackagesKey = GlobalKey();
   final _paymentFormKey = GlobalKey<FormState>();
 
   final Color _primary = const Color(0xFF381522);
@@ -157,9 +158,9 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
 
   List<Map<String, dynamic>> _bookingUsers = <Map<String, dynamic>>[];
   List<Map<String, dynamic>> _roomUserArray = <Map<String, dynamic>>[];
-  List<Map<String, dynamic>> _addRoomUserList = <Map<String, dynamic>>[];
+  final List<Map<String, dynamic>> _addRoomUserList = <Map<String, dynamic>>[];
   List<Map<String, dynamic>> _infoRoomArray = <Map<String, dynamic>>[];
-  List<Map<String, dynamic>> _addAdditionalNightList = <Map<String, dynamic>>[];
+  final List<Map<String, dynamic>> _addAdditionalNightList = <Map<String, dynamic>>[];
   List<Map<String, dynamic>> _addPartialPaymentList = <Map<String, dynamic>>[];
 
   int get _currentYear => DateTime.now().year;
@@ -469,7 +470,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     final right = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _roomPackagesCard(),
+        Container(key: _roomPackagesKey, child: _roomPackagesCard()),
         const SizedBox(height: 16),
         _additionalNightCard(),
         const SizedBox(height: 16),
@@ -620,26 +621,51 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
               onCheck: () =>
                   _checkPrimaryMembership(_primaryMember.username.text),
               isUsernameEditable: false,
+              readOnly: _memberConfirmed,
             ),
             if (_profileType == 'couple')
               _memberForm(
                 _partner,
                 title: 'Partner Member',
                 canCheckMembership: false,
+                readOnly: _memberConfirmed,
               ),
             const SizedBox(height: 10),
           ],
           _guestAdder(),
           const SizedBox(height: 14),
           Center(
-            child: ElevatedButton.icon(
-              style: _pinkButtonStyle(
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-              ),
-              onPressed: () => _rebuildMembersAndTotals(confirm: true),
-              icon: const Icon(Icons.person_add_alt_1),
-              label: const Text('GENERATE / UPDATE DETAILS'),
-            ),
+            child: _memberConfirmed
+                ? ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      foregroundColor: Colors.black,
+                      backgroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(9),
+                        side: const BorderSide(color: Colors.black, width: 1.5),
+                      ),
+                      textStyle: const TextStyle(
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: .3,
+                      ),
+                    ),
+                    onPressed: () {
+                      setState(() {
+                        _memberConfirmed = false;
+                      });
+                    },
+                    icon: const Icon(Icons.edit_outlined, color: Colors.black),
+                    label: const Text('EDIT DETAILS'),
+                  )
+                : ElevatedButton.icon(
+                    style: _pinkButtonStyle(
+                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                    ),
+                    onPressed: () => _rebuildMembersAndTotals(confirm: true),
+                    icon: const Icon(Icons.person_add_alt_1),
+                    label: const Text('GENERATE / UPDATE DETAILS'),
+                  ),
           ),
           if (_memberConfirmed)
             Padding(
@@ -671,12 +697,13 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               ),
-              onPressed: _singleGuests.length >= 5
+              onPressed: _memberConfirmed || _singleGuests.length >= 5
                   ? null
                   : () => setState(() => _singleGuests.add(MemberInput())),
-              icon: const Icon(Icons.person_add),
+              icon: const Icon(Icons.person_add_outlined),
               label: const Text('Add Single Guest'),
             ),
+            const SizedBox(width: 12),
             OutlinedButton.icon(
               style: OutlinedButton.styleFrom(
                 foregroundColor: Colors.black,
@@ -684,7 +711,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               ),
-              onPressed: _coupleGuests.length >= 5
+              onPressed: _memberConfirmed || _coupleGuests.length >= 5
                   ? null
                   : () => setState(() => _coupleGuests.add(CoupleInput())),
               icon: const Icon(Icons.people_alt_outlined),
@@ -695,24 +722,29 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
         for (int i = 0; i < _singleGuests.length; i++)
           _dismissiblePanel(
             title: 'Single Guest ${i + 1}',
-            onRemove: () {
-              setState(() => _singleGuests.removeAt(i).dispose());
-              _rebuildMembersAndTotals(silent: true);
-            },
+            onRemove: _memberConfirmed
+                ? null
+                : () {
+                    setState(() => _singleGuests.removeAt(i).dispose());
+                    _rebuildMembersAndTotals(silent: true);
+                  },
             child: _memberForm(
               _singleGuests[i],
               title: null,
               canCheckMembership: true,
               onCheck: () => _checkSingleGuestMembership(_singleGuests[i], i),
+              readOnly: _memberConfirmed,
             ),
           ),
         for (int i = 0; i < _coupleGuests.length; i++)
           _dismissiblePanel(
             title: 'Couple Guest ${i + 1}',
-            onRemove: () {
-              setState(() => _coupleGuests.removeAt(i).dispose());
-              _rebuildMembersAndTotals(silent: true);
-            },
+            onRemove: _memberConfirmed
+                ? null
+                : () {
+                    setState(() => _coupleGuests.removeAt(i).dispose());
+                    _rebuildMembersAndTotals(silent: true);
+                  },
             child: Column(
               children: [
                 _memberForm(
@@ -721,11 +753,13 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                   canCheckMembership: true,
                   onCheck: () =>
                       _checkCoupleGuestMembership(_coupleGuests[i], i),
+                  readOnly: _memberConfirmed,
                 ),
                 _memberForm(
                   _coupleGuests[i].second,
                   title: 'Guest 2',
                   canCheckMembership: false,
+                  readOnly: _memberConfirmed,
                 ),
               ],
             ),
@@ -740,6 +774,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     bool canCheckMembership = false,
     Future<void> Function()? onCheck,
     bool isUsernameEditable = true,
+    bool readOnly = false,
   }) {
     return Padding(
       padding: const EdgeInsets.only(top: 12),
@@ -756,7 +791,12 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
             builder: (context, constraints) {
               final two = constraints.maxWidth > 560;
               final fields = <Widget>[
-                _field(input.fullName, 'Full Name', icon: Icons.badge_outlined),
+                _field(
+                  input.fullName,
+                  'Full Name',
+                  icon: Icons.badge_outlined,
+                  readOnly: readOnly,
+                ),
                 Row(
                   children: [
                     Expanded(
@@ -764,14 +804,14 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                         input.username,
                         'Username',
                         icon: Icons.alternate_email,
-                        readOnly: !isUsernameEditable,
+                        readOnly: readOnly || !isUsernameEditable,
                       ),
                     ),
                     if (canCheckMembership) ...[
                       const SizedBox(width: 8),
                       IconButton.filledTonal(
                         tooltip: 'Check membership',
-                        onPressed: onCheck,
+                        onPressed: readOnly ? null : onCheck,
                         icon: const Icon(Icons.verified_user_outlined),
                       ),
                     ],
@@ -782,15 +822,17 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                   'Email',
                   icon: Icons.email_outlined,
                   keyboardType: TextInputType.emailAddress,
+                  readOnly: readOnly,
                 ),
                 _field(
                   input.mobile,
                   'Mobile',
                   icon: Icons.phone_android,
                   keyboardType: TextInputType.phone,
+                  readOnly: readOnly,
                 ),
               ];
-              if (!two)
+              if (!two) {
                 return Column(
                   children: fields
                       .map(
@@ -801,6 +843,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                       )
                       .toList(),
                 );
+              }
               return Column(
                 children: [
                   Row(
@@ -841,9 +884,17 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                 ),
               ),
               TextButton.icon(
-                onPressed: () => _pickAndUpload(input),
-                icon: const Icon(Icons.upload_file,color: Colors.black,),
-                label: const Text('Upload ID',style: TextStyle(color: Colors.black),),
+                onPressed: readOnly ? null : () => _pickAndUpload(input),
+                icon: Icon(
+                  Icons.upload_file,
+                  color: readOnly ? Colors.grey : Colors.black,
+                ),
+                label: Text(
+                  'Upload ID',
+                  style: TextStyle(
+                    color: readOnly ? Colors.grey : Colors.black,
+                  ),
+                ),
               ),
             ],
           ),
@@ -860,7 +911,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   Widget _dismissiblePanel({
     required String title,
     required Widget child,
-    required VoidCallback onRemove,
+    VoidCallback? onRemove,
   }) {
     return Container(
       margin: const EdgeInsets.only(top: 14),
@@ -880,10 +931,11 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                   style: const TextStyle(fontWeight: FontWeight.w800),
                 ),
               ),
-              IconButton(
-                onPressed: onRemove,
-                icon: const Icon(Icons.close, color: Colors.red),
-              ),
+              if (onRemove != null)
+                IconButton(
+                  onPressed: onRemove,
+                  icon: const Icon(Icons.close, color: Colors.red),
+                ),
             ],
           ),
           child,
@@ -1632,7 +1684,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                               ],
                             ),
                           );
-                        }).toList(),
+                        }),
                       ],
                     ),
                   ),
@@ -2176,7 +2228,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     return CachedNetworkImage(
   imageUrl: url,
   fit: fit,
-      errorWidget: (_, url, __) => Container(
+      errorWidget: (_, url, _) => Container(
         color: _primary.withValues(alpha: .08),
         child: Icon(
           Icons.broken_image_outlined,
@@ -2410,7 +2462,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     });
   }
 
-  void _rebuildMembersAndTotals({bool confirm = false, bool silent = false}) {
+  Future<void> _rebuildMembersAndTotals({bool confirm = false, bool silent = false}) async {
     final users = <Map<String, dynamic>>[];
 
     String? memberValidationError(
@@ -2430,10 +2482,12 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
         return 'Please fill all required fields';
       }
 
-      if (!_validFullName(m.fullName.text))
+      if (!_validFullName(m.fullName.text)) {
         return '$label full name cannot start/end with spaces';
-      if (!_digitsBetween(m.mobile.text, 8, 10))
+      }
+      if (!_digitsBetween(m.mobile.text, 8, 10)) {
         return '$label mobile must be 8 to 10 digits';
+      }
 
       if (!isPrimary && !isPartner) {
         final guestUsername = m.username.text.trim().toLowerCase();
@@ -2588,6 +2642,78 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       return;
     }
 
+    if (confirm) {
+      bool allMembersValid = true;
+      String? errorMessage;
+
+      await _runBusy(() async {
+        // 1. Check Single Guests membership
+        for (int i = 0; i < _singleGuests.length; i++) {
+          final guest = _singleGuests[i];
+          final username = guest.username.text.trim();
+          if (username.isEmpty) continue;
+
+          final res = await _api.get(
+            '/membership/check_single_username_membership/${Uri.encodeComponent(username)}',
+          );
+          if (!_isOk(res)) {
+            allMembersValid = false;
+            errorMessage = 'Guest "$username" is not a member of Beat Flirt.';
+            break;
+          } else {
+            if (guest.email.text.trim().isEmpty) {
+              guest.email.text = _s(res['email']);
+            }
+            guest.membershipDiscount = _toDouble(res['membership_discount_price']);
+          }
+        }
+
+        if (!allMembersValid) return;
+
+        // 2. Check Couple Guests membership
+        for (int i = 0; i < _coupleGuests.length; i++) {
+          final couple = _coupleGuests[i];
+          final username = couple.first.username.text.trim();
+          if (username.isEmpty) continue;
+
+          final res = await _api.get(
+            '/membership/check_couple_username_membership/${Uri.encodeComponent(username)}',
+          );
+          if (!_isOk(res)) {
+            allMembersValid = false;
+            errorMessage = 'Couple Guest "$username" is not a member of Beat Flirt.';
+            break;
+          } else {
+            if (couple.first.email.text.trim().isEmpty) {
+              couple.first.email.text = _s(res['email']);
+            }
+            if (couple.first.username.text.trim().isEmpty) {
+              couple.first.username.text = _s(res['username'], fallback: username);
+            }
+            if (couple.second.email.text.trim().isEmpty) {
+              couple.second.email.text = _s(res['email']);
+            }
+            if (couple.second.username.text.trim().isEmpty) {
+              couple.second.username.text = _s(res['username'], fallback: username);
+            }
+            couple.first.membershipDiscount = _toDouble(res['membership_discount_price']);
+            couple.second.membershipDiscount = 0;
+          }
+        }
+      });
+
+      if (!allMembersValid) {
+        if (!silent && errorMessage != null) {
+          CustomSnackbar.show(
+            'Member Not Found',
+            errorMessage!,
+            isError: true,
+          );
+        }
+        return;
+      }
+    }
+
     setState(() {
       _bookingUsers = users;
       _roomUserArray =
@@ -2615,8 +2741,22 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
 
     if (confirm && users.isNotEmpty && !silent) {
       _snack('Member added successfully. Please add user in room.');
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _scrollToKey(_roomPackagesKey);
+      });
     } else if (confirm && users.isEmpty && !silent) {
       _snack('Please add atleast one member.', error: true);
+    }
+  }
+
+  void _scrollToKey(GlobalKey key) {
+    final ctx = key.currentContext;
+    if (ctx != null) {
+      Scrollable.ensureVisible(
+        ctx,
+        duration: const Duration(milliseconds: 600),
+        curve: Curves.easeInOut,
+      );
     }
   }
 
@@ -2748,8 +2888,9 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   void _recalculateTotal() {
     _total = _subTotal - _toDouble(_promoDiscount) - _membershipDiscount;
     if (_total < 0) _total = 0;
-    if (_selectedPaymentType != null)
+    if (_selectedPaymentType != null) {
       _selectPaymentType(_selectedPaymentType!, setStateAfter: false);
+    }
   }
 
   void _selectPaymentType(PaymentType p, {bool setStateAfter = true}) {
@@ -3090,28 +3231,35 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   }
 
   String? _validatePaymentForm() {
-    if (!_digitsExact(_cardNumber.text, 16))
+    if (!_digitsExact(_cardNumber.text, 16)) {
       return 'Card number must be 16 digits';
+    }
     if (_billingMonth == null) return 'Expiration month is required';
     if (_billingYear == null) return 'Expiration year is required';
     if (!_digitsExact(_cardCode.text, 3)) return 'CVV must be exactly 3 digits';
-    if (!_alphaSpacesRequired(_firstName.text))
+    if (!_alphaSpacesRequired(_firstName.text)) {
       return 'First name is required and must contain letters only';
+    }
     if (_middleName.text.trim().isNotEmpty &&
-        !_alphaSpacesRequired(_middleName.text))
+        !_alphaSpacesRequired(_middleName.text)) {
       return 'Middle name must contain letters only';
-    if (!_alphaSpacesRequired(_lastName.text))
+    }
+    if (!_alphaSpacesRequired(_lastName.text)) {
       return 'Last name is required and must contain letters only';
+    }
     if (_address1.text.trim().isEmpty) return 'Address line 1 is required';
     if (_billingCountryId == null) return 'Country is required';
     if (_billingStateId == null) return 'State is required';
-    if (!_alphaSpacesRequired(_city.text))
+    if (!_alphaSpacesRequired(_city.text)) {
       return 'City is required and must contain letters only';
+    }
     if (_pinCode.text.trim().isEmpty ||
-        int.tryParse(_pinCode.text.trim()) == null)
+        int.tryParse(_pinCode.text.trim()) == null) {
       return 'Zip/postal code must contain digits only';
-    if (!_digitsBetween(_phone.text, 8, 10))
+    }
+    if (!_digitsBetween(_phone.text, 8, 10)) {
       return 'Phone number must be 8 to 10 digits';
+    }
     return null;
   }
 
@@ -3466,8 +3614,9 @@ double _toDouble(dynamic value, {double fallback = 0}) {
 
 Map<String, dynamic> _asMap(dynamic value) {
   if (value is Map<String, dynamic>) return value;
-  if (value is Map)
+  if (value is Map) {
     return value.map((key, val) => MapEntry(key.toString(), val));
+  }
   return <String, dynamic>{};
 }
 

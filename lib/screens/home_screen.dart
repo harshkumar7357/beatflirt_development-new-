@@ -335,7 +335,7 @@ class _NotificationCardState extends State<_NotificationCard> {
 
   @override
   Widget build(BuildContext context) {
-    final notification = this.widget.notification;
+    final notification = widget.notification;
 
     return Card(
       margin: const EdgeInsets.only(bottom: 16),

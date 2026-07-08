@@ -540,7 +540,7 @@ class _PrivacySettingsPageState extends State<PrivacySettingsPage> {
         children: [
           Expanded(child: Text(title, style: const TextStyle(color: Colors.black87, fontSize: 15))),
           Switch(
-            activeColor: _pink,
+            activeThumbColor: _pink,
             value: value,
             onChanged: onChanged,
           ),

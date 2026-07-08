@@ -488,7 +488,7 @@ class _PaymentFormDialogState extends State<PaymentFormDialog> {
                                         children: [
                                           _buildLabel('Expiry Month *'),
                                           DropdownButtonFormField<String>(
-                                            value: _selectedMonth,
+                                            initialValue: _selectedMonth,
                                             isExpanded: true,
                                             validator: (val) => val == null ? 'Required' : null,
                                             decoration: _inputDecoration('MM'),
@@ -507,7 +507,7 @@ class _PaymentFormDialogState extends State<PaymentFormDialog> {
                                         children: [
                                           _buildLabel('Expiry Year *'),
                                           DropdownButtonFormField<String>(
-                                            value: _selectedYear,
+                                            initialValue: _selectedYear,
                                             isExpanded: true,
                                             validator: (val) => val == null ? 'Required' : null,
                                             decoration: _inputDecoration('YYYY'),
@@ -547,7 +547,7 @@ class _PaymentFormDialogState extends State<PaymentFormDialog> {
                                     children: [
                                       _buildLabel('Expiration Month *'),
                                       DropdownButtonFormField<String>(
-                                        value: _selectedMonth,
+                                        initialValue: _selectedMonth,
                                         isExpanded: true,
                                         validator: (val) => val == null ? 'Required' : null,
                                         decoration: _inputDecoration('Month'),
@@ -567,7 +567,7 @@ class _PaymentFormDialogState extends State<PaymentFormDialog> {
                                     children: [
                                       _buildLabel('Expiry Year *'),
                                       DropdownButtonFormField<String>(
-                                        value: _selectedYear,
+                                        initialValue: _selectedYear,
                                         isExpanded: true,
                                         validator: (val) => val == null ? 'Required' : null,
                                         decoration: _inputDecoration('Year'),
@@ -713,7 +713,7 @@ class _PaymentFormDialogState extends State<PaymentFormDialog> {
                               children: [
                                 _buildLabel('Country *'),
                                 DropdownButtonFormField<String>(
-                                  value: _selectedCountry,
+                                  initialValue: _selectedCountry,
                                   isExpanded: true,
                                   validator: (val) => val == null ? 'Required' : null,
                                   decoration: _inputDecoration('Select Country'),
@@ -731,7 +731,7 @@ class _PaymentFormDialogState extends State<PaymentFormDialog> {
                                 const SizedBox(height: 16),
                                 _buildLabel('State *'),
                                 DropdownButtonFormField<String>(
-                                  value: _selectedState,
+                                  initialValue: _selectedState,
                                   isExpanded: true,
                                   validator: (val) => val == null ? 'Required' : null,
                                   decoration: _inputDecoration('Select State'),
@@ -762,7 +762,7 @@ class _PaymentFormDialogState extends State<PaymentFormDialog> {
                                     children: [
                                       _buildLabel('Country *'),
                                       DropdownButtonFormField<String>(
-                                        value: _selectedCountry,
+                                        initialValue: _selectedCountry,
                                         isExpanded: true,
                                         validator: (val) => val == null ? 'Required' : null,
                                         decoration: _inputDecoration('Country'),
@@ -787,7 +787,7 @@ class _PaymentFormDialogState extends State<PaymentFormDialog> {
                                     children: [
                                       _buildLabel('State *'),
                                       DropdownButtonFormField<String>(
-                                        value: _selectedState,
+                                        initialValue: _selectedState,
                                         isExpanded: true,
                                         validator: (val) => val == null ? 'Required' : null,
                                         decoration: _inputDecoration('State'),

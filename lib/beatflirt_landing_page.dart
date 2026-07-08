@@ -332,6 +332,7 @@ class BeatFlirtLandingPage extends ConsumerWidget {
     final featuresKey = GlobalKey();
     final pricingKey = GlobalKey();
     final registrationKey = GlobalKey();
+    final newsletterKey = GlobalKey();
 
     void scrollToSection(GlobalKey key) {
       final ctx = key.currentContext;
@@ -355,6 +356,7 @@ class BeatFlirtLandingPage extends ConsumerWidget {
               children: [
                 HeroSection(
                   onGetStarted: () => scrollToSection(registrationKey),
+                  onRequestDemo: () => scrollToSection(newsletterKey),
                 ),
                 AboutUsSection(
                   onBookNow: () => scrollToSection(registrationKey),
@@ -369,7 +371,7 @@ class BeatFlirtLandingPage extends ConsumerWidget {
                 FeaturesSection(key: featuresKey),
                 PricingSection(key: pricingKey),
                 const TestimonialsSection(),
-                const NewsletterSection(),
+                NewsletterSection(key: newsletterKey),
                 const FAQSection(),
                 RegistrationSection(key: registrationKey),
               ],
@@ -460,7 +462,12 @@ class BFNavBar extends StatelessWidget {
 // ─────────────────────────────────────────────────────────────────────────────
 class HeroSection extends StatelessWidget {
   final VoidCallback onGetStarted;
-  const HeroSection({super.key, required this.onGetStarted});
+  final VoidCallback onRequestDemo;
+  const HeroSection({
+    super.key,
+    required this.onGetStarted,
+    required this.onRequestDemo,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -546,7 +553,7 @@ class HeroSection extends StatelessWidget {
                 children: [
                   // GradientButton(label: 'Get Started', onTap: onGetStarted),
                   OutlinedButton(
-                    onPressed: () => _showDemoDialog(context),
+                    onPressed: onRequestDemo,
                     style: OutlinedButton.styleFrom(
                       side: const BorderSide(color: kPink),
                       shape: RoundedRectangleBorder(

@@ -1997,7 +1997,7 @@ class MyProfileAlbumTab extends ConsumerWidget {
                     child: CachedNetworkImage(
                       imageUrl: item.image,
                       fit: BoxFit.contain,
-                      errorWidget: (_, __, ___) => const Center(
+                      errorWidget: (_, _, _) => const Center(
                         child: Icon(Icons.broken_image, color: Colors.white, size: 50),
                       ),
                     ),
@@ -2027,7 +2027,7 @@ class MyProfileAlbumTab extends ConsumerWidget {
             CachedNetworkImage(
               imageUrl: item.image,
               fit: BoxFit.cover,
-              errorWidget: (_, url, __) => Container(
+              errorWidget: (_, url, _) => Container(
                 color: Colors.grey[800],
                 child: const Icon(
                   Icons.image_not_supported,

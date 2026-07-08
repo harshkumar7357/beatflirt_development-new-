@@ -81,9 +81,9 @@ class _CelebrityProfileDetailPageState
     final profile = results[0];
     if (_ok(profile)) {
       final d = profile['data'];
-      if (d is List && d.isNotEmpty)
+      if (d is List && d.isNotEmpty) {
         _user = ChocolateFactoryUser.fromJson(d[0]);
-      else if (d is Map)
+      } else if (d is Map)
         _user = ChocolateFactoryUser.fromJson(d[0]);
     }
     _user ??= ChocolateFactoryUser(
@@ -116,16 +116,18 @@ class _CelebrityProfileDetailPageState
     final photos = results[2];
     if (_ok(photos)) {
       final d = photos['data'];
-      if (d is List)
+      if (d is List) {
         _photos = d.map((e) => ApprovedMedia.fromJson(e)).toList();
+      }
     }
 
     // 4) Videos
     final vids = results[3];
     if (_ok(vids)) {
       final d = vids['data'];
-      if (d is List)
+      if (d is List) {
         _videos = d.map((e) => ApprovedMedia.fromJson(e)).toList();
+      }
     }
 
     // 5) Reviews
@@ -304,7 +306,7 @@ class _CelebrityProfileDetailPageState
   imageUrl: '${_kAssetBase}img/badge1.png',
   width: 44,
                           height: 44,
-                          errorWidget: (_, url, __) => const Icon(
+                          errorWidget: (_, url, _) => const Icon(
                             Icons.verified,
                             color: _gold,
                             size: 32,
@@ -953,7 +955,7 @@ class _CelebrityProfileDetailPageState
   imageUrl: '${_kAssetBase}img/lock.png',
   width: 40,
                             height: 40,
-                            errorWidget: (_, url, __) => const Icon(
+                            errorWidget: (_, url, _) => const Icon(
                               Icons.lock,
                               color: Colors.white24,
                               size: 36,
@@ -1318,18 +1320,19 @@ class _CelebrityProfileDetailPageState
 
   // ── Network image helper ──────────────────────────────────────
   Widget _netImg(String url, {BoxFit fit = BoxFit.cover}) {
-    if (url.isEmpty)
+    if (url.isEmpty) {
       return Container(
         color: _surface,
         child: const Center(
           child: Icon(Icons.person, color: Colors.white24, size: 50),
         ),
       );
+    }
     String full = url.startsWith('http') ? url : '$_kAssetBase$url';
     return CachedNetworkImage(
   imageUrl: full,
   fit: fit,
-      errorWidget: (_, url, __) => Container(
+      errorWidget: (_, url, _) => Container(
         color: _surface,
         child: const Center(
           child: Icon(Icons.person, color: Colors.white24, size: 50),

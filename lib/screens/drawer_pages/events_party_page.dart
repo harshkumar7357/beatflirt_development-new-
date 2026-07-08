@@ -677,7 +677,7 @@ class _EventCard extends ConsumerWidget {
               width: double.infinity,
               height: 170,
               fit: BoxFit.cover,
-              errorWidget: (_, url, __) => Container(
+              errorWidget: (_, url, _) => Container(
                 width: double.infinity,
                 height: 170,
                 color: Colors.grey[200],
@@ -1635,7 +1635,7 @@ class _EventBookedUserListScreenState extends State<EventBookedUserListScreen> {
                                     child: CachedNetworkImage(
                                       imageUrl: imageUrl,
                                       fit: BoxFit.cover,
-                                      errorWidget: (_, url, __) => const Icon(
+                                      errorWidget: (_, url, _) => const Icon(
                                         Icons.person,
                                         size: 40,
                                         color: Colors.grey,
@@ -2964,8 +2964,9 @@ class _PartialPaymentFormDialogState extends State<PartialPaymentFormDialog> {
                                       LengthLimitingTextInputFormatter(4),
                                     ],
                                     validator: (v) {
-                                      if (v == null || v.isEmpty)
+                                      if (v == null || v.isEmpty) {
                                         return 'Required';
+                                      }
                                       if (v.length < 3 || v.length > 4) {
                                         return 'Invalid';
                                       }
@@ -3198,10 +3199,12 @@ class _PartialPaymentFormDialogState extends State<PartialPaymentFormDialog> {
                                       LengthLimitingTextInputFormatter(10),
                                     ],
                                     validator: (v) {
-                                      if (v == null || v.isEmpty)
+                                      if (v == null || v.isEmpty) {
                                         return 'Required';
-                                      if (v.trim().length < 3)
+                                      }
+                                      if (v.trim().length < 3) {
                                         return 'Invalid zip';
+                                      }
                                       return null;
                                     },
                                     decoration: _inputDecoration('Zip'),
@@ -3229,8 +3232,9 @@ class _PartialPaymentFormDialogState extends State<PartialPaymentFormDialog> {
                                       LengthLimitingTextInputFormatter(15),
                                     ],
                                     validator: (v) {
-                                      if (v == null || v.isEmpty)
+                                      if (v == null || v.isEmpty) {
                                         return 'Required';
+                                      }
                                       final cleanVal = v.replaceAll(
                                         RegExp(r'[^0-9]'),
                                         '',

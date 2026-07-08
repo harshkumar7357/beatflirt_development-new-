@@ -108,7 +108,8 @@ class AppDrawer extends ConsumerWidget {
                     _buildPillItem(
                       context,
                       icon: FontAwesomeIcons.champagneGlasses,
-                      title: 'Events & Party',
+                      // title: 'Events & Party',
+                      title: 'Parties & Events',
                       onTap: () =>
                           // _openDrawerPage(context, const EventsPartyPage()),
                       // _openDrawerPage(context, const EventsPage()),   //main
@@ -631,7 +632,7 @@ class _PillTile extends StatelessWidget {
                 ),
 
                 // Trailing widget (e.g. expand arrow)
-                if (trailing != null) trailing!,
+                ?trailing,
               ],
             ),
           ),

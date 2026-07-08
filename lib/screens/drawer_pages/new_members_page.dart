@@ -92,8 +92,9 @@ class _NewMembersScreenState extends State<NewMembersScreen> {
     if (!_scrollController.hasClients ||
         _isLoadingMore ||
         _isInitialLoading ||
-        !_hasMore)
+        !_hasMore) {
       return;
+    }
     final threshold = _scrollController.position.maxScrollExtent - 600;
     if (_scrollController.offset >= threshold) {
       _fetchMembers(reset: false);
@@ -426,7 +427,7 @@ class _ProfileImage extends StatelessWidget {
   imageUrl: member.imageUrl,
   fit: BoxFit.cover,
       placeholder: (context, url) => const Center(child: CircularProgressIndicator(strokeWidth: 2)),
-      errorWidget: (_, url, __) => _ImageFallback(member: member),
+      errorWidget: (_, url, _) => _ImageFallback(member: member),
 );
   }
 }
@@ -1381,7 +1382,7 @@ class NewMembersApi {
       'page': page,
       'profileTypeArray': profileTypeArray,
       if (locationKeyword.isNotEmpty) 'location': locationKeyword,
-      if (token != null) 'token': token,
+      'token': ?token,
     };
 
     final headers = ApiService.buildAuthHeaders(token: token);
@@ -1494,8 +1495,9 @@ class NewMember {
   String get imageUrl {
     if (images.isEmpty) return '';
     final first = images.first;
-    if (first.showProfileImage && first.profileImage.isNotEmpty)
+    if (first.showProfileImage && first.profileImage.isNotEmpty) {
       return first.profileImage;
+    }
     return first.dummyProfileImage;
   }
 
@@ -1623,9 +1625,11 @@ bool _toBool(dynamic value, {bool defaultValue = false}) {
   if (value == null) return defaultValue;
   if (value is bool) return value;
   final stringValue = value.toString().toLowerCase().trim();
-  if (stringValue == '1' || stringValue == 'true' || stringValue == 'yes')
+  if (stringValue == '1' || stringValue == 'true' || stringValue == 'yes') {
     return true;
-  if (stringValue == '0' || stringValue == 'false' || stringValue == 'no')
+  }
+  if (stringValue == '0' || stringValue == 'false' || stringValue == 'no') {
     return false;
+  }
   return defaultValue;
 }

@@ -365,7 +365,7 @@ class _FavoritePageState extends State<FavoritePage> {
                         value: value,
                         groupValue: draft.type,
                         activeColor: Colors.white,
-                        fillColor: MaterialStateProperty.all(Colors.white),
+                        fillColor: WidgetStateProperty.all(Colors.white),
                         onChanged: (v) {
                           setModalState(() {
                             draft = draft.copyWith(type: v);
@@ -891,13 +891,15 @@ class _FavoritePageState extends State<FavoritePage> {
             padding: const EdgeInsets.all(20),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(4),
-              child: CachedNetworkImage(
-  imageUrl: _webAsset('assets/img/celebrity/bg-logo.jpg'),
-  fit: BoxFit.cover,
-                errorWidget: (context, url, error) {
-                  return const Icon(Icons.lock, color: Colors.white, size: 54);
-                },
-),
+              child: Image.asset(
+                'assets/logo/lock.jpg',
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stackTrace) => const Icon(
+                  Icons.lock,
+                  color: Colors.white,
+                  size: 54,
+                ),
+              ),
             ),
           ),
         ),
@@ -907,18 +909,24 @@ class _FavoritePageState extends State<FavoritePage> {
 
   Widget _genderIcons(FavoriteUser user) {
     final icons = <String>[];
-    if (user.flag('couple_male_female_swingers'))
+    if (user.flag('couple_male_female_swingers')) {
       icons.add('assets/icons/couple-logo.svg');
-    if (user.flag('couple_female_female_swingers'))
+    }
+    if (user.flag('couple_female_female_swingers')) {
       icons.add('assets/icons/female-logo.svg');
-    if (user.flag('couple_male_male_swingers'))
+    }
+    if (user.flag('couple_male_male_swingers')) {
       icons.add('assets/icons/male-logo.svg');
-    if (user.flag('couple_male_swingers'))
+    }
+    if (user.flag('couple_male_swingers')) {
       icons.add('assets/icons/single-male.svg');
-    if (user.flag('couple_female_swingers'))
+    }
+    if (user.flag('couple_female_swingers')) {
       icons.add('assets/icons/single-female.svg');
-    if (user.flag('couple_transgender_swingers'))
+    }
+    if (user.flag('couple_transgender_swingers')) {
       icons.add('assets/icons/transgender-logo.svg');
+    }
 
     if (icons.isEmpty) return const SizedBox(height: 20);
     return Row(

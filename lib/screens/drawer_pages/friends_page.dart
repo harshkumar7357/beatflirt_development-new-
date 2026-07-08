@@ -25,7 +25,7 @@ String _resolveMediaUrl(String raw) {
   if (value.startsWith('http://') || value.startsWith('https://')) return value;
   if (value.startsWith('//')) return 'https:$value';
   if (value.startsWith('assets/')) return '$_webBase$value';
-  if (value.startsWith('/assets/')) return '${_webBase}${value.substring(1)}';
+  if (value.startsWith('/assets/')) return '$_webBase${value.substring(1)}';
   if (value.startsWith('/')) return 'https://app.beatflirtevent.com$value';
   return '$_apiAssetBase$value';
 }
@@ -325,7 +325,7 @@ class _FriendsPageState extends State<FriendsPage> {
                           value: value,
                           groupValue: draft.type,
                           activeColor: Colors.white,
-                          fillColor: MaterialStateProperty.all(Colors.white),
+                          fillColor: WidgetStateProperty.all(Colors.white),
                           onChanged: (v) => setModalState(() => draft = draft.copyWith(type: v)),
                         ),
                         Text(label, style: const TextStyle(color: Colors.white, fontSize: 13)),
@@ -669,7 +669,7 @@ class _FriendsPageState extends State<FriendsPage> {
   imageUrl: _webAsset('assets/img/icons/chat.jpg'),
   width: 30,
                         height: 30,
-                        errorWidget: (_, url, __) => const Icon(Icons.chat_bubble, color: Colors.white),
+                        errorWidget: (_, url, _) => const Icon(Icons.chat_bubble, color: Colors.white),
 ),
                     ),
                   ),
@@ -729,11 +729,15 @@ class _FriendsPageState extends State<FriendsPage> {
             padding: const EdgeInsets.all(20),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(4),
-              child: CachedNetworkImage(
-  imageUrl: _webAsset('assets/img/celebrity/bg-logo.jpg'),
-  fit: BoxFit.cover,
-                errorWidget: (_, url, __) => const Icon(Icons.lock, color: Colors.white, size: 54),
-),
+              child: Image.asset(
+                'assets/logo/lock.jpg',
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stackTrace) => const Icon(
+                  Icons.lock,
+                  color: Colors.white,
+                  size: 54,
+                ),
+              ),
             ),
           ),
         ),
@@ -855,7 +859,7 @@ class _FriendsPageState extends State<FriendsPage> {
     return CachedNetworkImage(
   imageUrl: url,
   fit: fit,
-      errorWidget: (_, url, __) => Container(
+      errorWidget: (_, url, _) => Container(
         color: Colors.white,
         alignment: Alignment.center,
         child: const Icon(Icons.person, color: _maroon, size: 46),
@@ -875,7 +879,7 @@ class _FriendsPageState extends State<FriendsPage> {
           child: CachedNetworkImage(
   imageUrl: _resolveMediaUrl(user.images[index].profileImage),
   fit: BoxFit.contain,
-            errorWidget: (_, url, __) => const Icon(Icons.broken_image, color: Colors.white, size: 60),
+            errorWidget: (_, url, _) => const Icon(Icons.broken_image, color: Colors.white, size: 60),
 ),
         ),
       ),

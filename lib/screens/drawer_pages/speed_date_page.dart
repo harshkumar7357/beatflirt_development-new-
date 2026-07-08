@@ -508,8 +508,9 @@ class _SpeedDatePageState extends State<SpeedDatePage> {
     if (date == null) return;
     if (_selectedDates.any(
       (d) => d.year == date.year && d.month == date.month && d.day == date.day,
-    ))
+    )) {
       return;
+    }
     setState(() => _selectedDates.add(date));
   }
 
@@ -1033,8 +1034,9 @@ class _SpeedDatePageState extends State<SpeedDatePage> {
               focusNode: _postLocationFocusNode,
               decoration: _inputDecoration('Enter Location'),
               onChanged: (val) {
-                if (_locationDebounce?.isActive ?? false)
+                if (_locationDebounce?.isActive ?? false) {
                   _locationDebounce!.cancel();
+                }
                 _locationDebounce = Timer(
                   const Duration(milliseconds: 500),
                   () {
@@ -1331,7 +1333,7 @@ class _SpeedDatePageState extends State<SpeedDatePage> {
   imageUrl: _webAsset(icons[entry.key]!),
   width: 20,
                   height: 20,
-                  errorWidget: (_, url, __) =>
+                  errorWidget: (_, url, _) =>
                       const SizedBox(width: 20, height: 20),
 ),
                 const SizedBox(width: 4),
@@ -1345,19 +1347,21 @@ class _SpeedDatePageState extends State<SpeedDatePage> {
   }
 
   Widget _listContent() {
-    if (_loading && _items.isEmpty)
+    if (_loading && _items.isEmpty) {
       return const Center(
         child: Padding(
           padding: EdgeInsets.all(50),
           child: CircularProgressIndicator(color: _maroon),
         ),
       );
-    if (_items.isEmpty)
+    }
+    if (_items.isEmpty) {
       return _noData(
         _filter.userType == 'me'
             ? 'No Speed Dates posted by you.'
             : 'No Record Found!',
       );
+    }
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -1561,7 +1565,7 @@ class _SpeedDatePageState extends State<SpeedDatePage> {
           : CachedNetworkImage(
   imageUrl: url,
   fit: BoxFit.cover,
-              errorWidget: (_, url, __) =>
+              errorWidget: (_, url, _) =>
                   const Icon(Icons.person, color: _maroon, size: 54),
 ),
     );
@@ -1582,7 +1586,7 @@ class _SpeedDatePageState extends State<SpeedDatePage> {
   width: 58,
               height: 90,
               fit: BoxFit.contain,
-              errorWidget: (_, url, __) =>
+              errorWidget: (_, url, _) =>
                   const Icon(Icons.lock, color: Colors.white, size: 58),
 ),
             const SizedBox(height: 12),

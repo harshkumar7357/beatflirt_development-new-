@@ -483,7 +483,7 @@ class _SearchScreenState extends State<SearchScreen> {
                   ? CachedNetworkImage(
   imageUrl: user.primaryImage,
   fit: BoxFit.cover,
-                      errorWidget: (_, url, __) => const Icon(Icons.person, color: Color(0xFF560827), size: 46),
+                      errorWidget: (_, url, _) => const Icon(Icons.person, color: Color(0xFF560827), size: 46),
 )
                   : const Icon(Icons.person, color: Color(0xFF560827), size: 46),
             ),

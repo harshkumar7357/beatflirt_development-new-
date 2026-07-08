@@ -668,7 +668,7 @@ class _MyProfileVideoTabState extends ConsumerState<MyProfileVideoTab> {
   height: h,
         width: double.infinity,
         fit: BoxFit.cover,
-        errorWidget: (_, url, __) => Container(
+        errorWidget: (_, url, _) => Container(
           height: h,
           width: double.infinity,
           color: const Color(0xFFF2ECF7),

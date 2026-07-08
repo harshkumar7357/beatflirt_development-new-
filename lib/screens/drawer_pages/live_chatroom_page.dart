@@ -1105,7 +1105,7 @@ class _LiveChatroomPageState extends State<LiveChatroomPage> {
   imageUrl: _resolveChatImage(message.image),
   width: 230,
                   fit: BoxFit.cover,
-                  errorWidget: (_, url, __) => const SizedBox(width: 180, height: 120, child: Icon(Icons.broken_image)),
+                  errorWidget: (_, url, _) => const SizedBox(width: 180, height: 120, child: Icon(Icons.broken_image)),
 ),
               ),
             if (message.hasText)
@@ -1187,7 +1187,7 @@ class _LiveChatroomPageState extends State<LiveChatroomPage> {
           children: [
             Opacity(opacity: .5, child: CachedNetworkImage(
   imageUrl: '${_webBase}assets/img/logo/logo.png',
-  width: 120, errorWidget: (_, url, __) => const Icon(Icons.chat, size: 80, color: _maroon)
+  width: 120, errorWidget: (_, url, _) => const Icon(Icons.chat, size: 80, color: _maroon)
 )),
             const SizedBox(height: 18),
             const Text('Send and Receive Messages, start chat!', style: TextStyle(color: Colors.black54, fontSize: 16)),
@@ -1206,7 +1206,7 @@ class _LiveChatroomPageState extends State<LiveChatroomPage> {
           children: [
             Opacity(opacity: .65, child: CachedNetworkImage(
   imageUrl: '${_webBase}assets/img/logo/logo.png',
-  width: 110, errorWidget: (_, url, __) => const Icon(Icons.forum_outlined, size: 80, color: _maroon)
+  width: 110, errorWidget: (_, url, _) => const Icon(Icons.forum_outlined, size: 80, color: _maroon)
 )),
             const SizedBox(height: 14),
             const Text('No Messages Yet', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: _maroon)),
@@ -1260,7 +1260,7 @@ class _LiveChatroomPageState extends State<LiveChatroomPage> {
   width: size,
         height: size,
         fit: BoxFit.cover,
-        errorWidget: (_, url, __) => Container(
+        errorWidget: (_, url, _) => Container(
           width: size,
           height: size,
           color: Colors.white,

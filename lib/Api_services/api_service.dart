@@ -688,7 +688,7 @@ class ApiService {
         '🔵 MEMBERSHIPS TOKEN → ${token == null
             ? 'null'
             : token.length > 20
-            ? token.substring(0, 20) + '...'
+            ? '${token.substring(0, 20)}...'
             : token}',
       );
       final response = await _client.get(
@@ -1886,8 +1886,9 @@ class ApiService {
     final message =
         json['message']?.toString() ??
         (json['status']?.toString() == '200' ? 'Success' : 'Request failed');
-    if (json['status']?.toString() != '200')
+    if (json['status']?.toString() != '200') {
       throw ApiException(message: message);
+    }
     return message;
   }
 
