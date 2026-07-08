@@ -19,17 +19,18 @@ import 'package:get/get.dart' hide FormData, MultipartFile, Response;
 import '../screens/login_page.dart';
 import '../core/utils/custom_snackbar.dart';
 
-
 class ApiService {
   static const String _baseUrl = 'https://app.beatflirtevent.com';
 
   // ── HTTP client (initialized with constructor or fallback) ──────────
   final http.Client _client;
 
-  ApiService({http.Client? client}) : _client = client ?? LoggingClient(http.Client());
+  ApiService({http.Client? client})
+    : _client = client ?? LoggingClient(http.Client());
 
   // ── Cookie jar for PHP session auth ─────────────────────────────────
   static final Map<String, String> _cookieJar = {};
+  static bool _redirectingToLogin = false;
 
   static void _extractCookies(http.Response response) {
     final raw = response.headers['set-cookie'];
@@ -67,6 +68,9 @@ class ApiService {
   /// Called when the server indicates the token is expired/invalid.
   /// Clears local session and navigates to the login screen.
   static Future<void> _handleAuthExpired() async {
+    if (_redirectingToLogin) return;
+    _redirectingToLogin = true;
+
     debugPrint('🔵 [METHOD CALLED] -> _handleAuthExpired');
     debugPrint('🔴 TOKEN EXPIRED — redirecting to login');
     try {
@@ -80,6 +84,10 @@ class ApiService {
     } catch (e) {
       debugPrint('⚠️ Navigation to login failed: $e');
     }
+
+    Future.delayed(const Duration(seconds: 3), () {
+      _redirectingToLogin = false;
+    });
   }
 
   /// Inspects an API response and triggers [_handleAuthExpired] if the
@@ -308,7 +316,9 @@ class ApiService {
       throw Exception('Authentication token is missing. Please log in again.');
     }
 
-    final uri = Uri.parse('$_baseUrl/App/notification/get_all_short_notification');
+    final uri = Uri.parse(
+      '$_baseUrl/App/notification/get_all_short_notification',
+    );
     debugPrint('🔵 SHORT NOTIFICATION REQUEST → $uri');
     debugPrint('🔵 HEADERS → ${_buildHeaders(token: token)}');
 
@@ -371,7 +381,7 @@ class ApiService {
     _maybeHandleAuthExpiry(response, body);
 
     debugPrint('🟢 SEARCH MEMBERS RESPONSE CODE → ${response.statusCode}');
-    
+
     final apiStatus = body['status']?.toString() ?? '';
     if (apiStatus == '200') {
       return body['data'] as List<dynamic>? ?? [];
@@ -391,7 +401,10 @@ class ApiService {
     final uri = Uri.parse('$_baseUrl/App/user/logout');
     debugPrint('🔵 LOGOUT REQUEST → $uri');
 
-    final response = await _client.post(uri, headers: _buildHeaders(token: token));
+    final response = await _client.post(
+      uri,
+      headers: _buildHeaders(token: token),
+    );
 
     final Map<String, dynamic> body =
         jsonDecode(response.body) as Map<String, dynamic>;
@@ -428,7 +441,9 @@ class ApiService {
         headers: _buildHeaders(token: token),
         body: json.encode({}),
       );
-      debugPrint('🟢 fetchUserProfile RESPONSE STATUS → ${response.statusCode}');
+      debugPrint(
+        '🟢 fetchUserProfile RESPONSE STATUS → ${response.statusCode}',
+      );
       debugPrint('🟢 fetchUserProfile RESPONSE BODY → ${response.body}');
 
       if (response.statusCode == 200) {
@@ -473,7 +488,9 @@ class ApiService {
         headers: _buildHeaders(token: token),
         body: json.encode(data),
       );
-      debugPrint('🟢 updateUserProfile RESPONSE STATUS → ${response.statusCode}');
+      debugPrint(
+        '🟢 updateUserProfile RESPONSE STATUS → ${response.statusCode}',
+      );
       debugPrint('🟢 updateUserProfile RESPONSE BODY → ${response.body}');
 
       if (response.statusCode == 200) {
@@ -505,10 +522,7 @@ class ApiService {
     debugPrint('🔵 uploadPhoto REQUEST → POST $url | File: ${file.path}');
     try {
       final token = await AuthService.getToken();
-      final request = http.MultipartRequest(
-        'POST',
-        Uri.parse(url),
-      );
+      final request = http.MultipartRequest('POST', Uri.parse(url));
       request.headers.addAll(_buildHeaders(token: token));
       request.files.add(await http.MultipartFile.fromPath('photo', file.path));
 
@@ -534,10 +548,7 @@ class ApiService {
     debugPrint('🔵 uploadVideo REQUEST → POST $url | File: ${file.path}');
     try {
       final token = await AuthService.getToken();
-      final request = http.MultipartRequest(
-        'POST',
-        Uri.parse(url),
-      );
+      final request = http.MultipartRequest('POST', Uri.parse(url));
       request.headers.addAll(_buildHeaders(token: token));
       request.files.add(await http.MultipartFile.fromPath('video', file.path));
 
@@ -896,19 +907,19 @@ class ApiService {
   // ═══════════════════════════════════════════════════════════════════
   // FORGOT PASSWORD
   // ═══════════════════════════════════════════════════════════════════
- // --- 1. Request Password Reset (Forgot Password) ---
-  Future<Map<String, dynamic>> requestPasswordReset({required String usernameOrEmail}) async {
+  // --- 1. Request Password Reset (Forgot Password) ---
+  Future<Map<String, dynamic>> requestPasswordReset({
+    required String usernameOrEmail,
+  }) async {
     final url = Uri.parse('$_baseUrl/App/auth/forgot_password');
-    
+
     // Beat Flirt API requires plain text and Base64-encoded text (username_boat)
     final trimmedInput = usernameOrEmail.trim();
     final usernameBoat = base64Encode(utf8.encode(trimmedInput));
-    
+
     final response = await _client.post(
       url,
-      headers: {
-        'Content-Type': 'application/json; charset=UTF-8',
-      },
+      headers: {'Content-Type': 'application/json; charset=UTF-8'},
       body: jsonEncode({
         'username': trimmedInput,
         'username_boat': usernameBoat,
@@ -918,7 +929,7 @@ class ApiService {
     if (response.statusCode == 200) {
       final data = jsonDecode(response.body) as Map<String, dynamic>;
       final status = (data['status'] ?? '').toString();
-      
+
       // Beat Flirt backend returns status "200" inside JSON on success
       if (status == '200') {
         return data;
@@ -936,12 +947,10 @@ class ApiService {
     required String newPassword,
   }) async {
     final url = Uri.parse('$_baseUrl/App/auth/reset_password');
-    
+
     final response = await _client.post(
       url,
-      headers: {
-        'Content-Type': 'application/json; charset=UTF-8',
-      },
+      headers: {'Content-Type': 'application/json; charset=UTF-8'},
       body: jsonEncode({
         'username': usernameOrEmail.trim(),
         'password': newPassword.trim(),
@@ -951,7 +960,7 @@ class ApiService {
     if (response.statusCode == 200) {
       final data = jsonDecode(response.body) as Map<String, dynamic>;
       final status = (data['status'] ?? '').toString();
-      
+
       if (status == '200') {
         return data;
       } else {
@@ -1159,7 +1168,10 @@ class ApiService {
     final uri = Uri.parse('$_baseUrl/App/user/check_login_user_membership');
     debugPrint('🔵 MEMBERSHIP CHECK REQUEST → $uri');
 
-    final response = await _client.post(uri, headers: _buildHeaders(token: token));
+    final response = await _client.post(
+      uri,
+      headers: _buildHeaders(token: token),
+    );
 
     final Map<String, dynamic> body =
         jsonDecode(response.body) as Map<String, dynamic>;
@@ -1180,7 +1192,10 @@ class ApiService {
     final uri = Uri.parse('$_baseUrl/App/user/signle_user_profile');
     debugPrint('🔵 PROFILE REQUEST → $uri');
 
-    final response = await _client.post(uri, headers: _buildHeaders(token: token));
+    final response = await _client.post(
+      uri,
+      headers: _buildHeaders(token: token),
+    );
 
     final Map<String, dynamic> body =
         jsonDecode(response.body) as Map<String, dynamic>;
@@ -1196,7 +1211,10 @@ class ApiService {
     final uri = Uri.parse('$_baseUrl/App/membership/get_user_membership_plan');
     debugPrint('🔵 USER PLAN REQUEST → $uri');
 
-    final response = await _client.post(uri, headers: _buildHeaders(token: token));
+    final response = await _client.post(
+      uri,
+      headers: _buildHeaders(token: token),
+    );
 
     final Map<String, dynamic> body =
         jsonDecode(response.body) as Map<String, dynamic>;
@@ -1210,10 +1228,10 @@ class ApiService {
     final uri = Uri.parse('$_baseUrl/App/user/delete_account');
     debugPrint('🔵 DELETE ACCOUNT → $uri');
 
-    // Backend says GET, but to stay consistent with other auth-protected calls,
-    // try POST first; many CI APIs accept both. If your server strictly needs GET,
-    // change this back to http.get.
-    final response = await _client.post(uri, headers: _buildHeaders(token: token));
+    final response = await _client.get(
+      uri,
+      headers: _buildHeaders(token: token),
+    );
 
     final Map<String, dynamic> body =
         jsonDecode(response.body) as Map<String, dynamic>;
@@ -1232,10 +1250,7 @@ class ApiService {
     final response = await _client.post(
       uri,
       headers: _buildHeaders(token: token),
-      body: jsonEncode({
-        'old_password': oldPassword,
-        'password': newPassword,
-      }),
+      body: jsonEncode({'old_password': oldPassword, 'password': newPassword}),
     );
 
     final Map<String, dynamic> body =
@@ -1410,7 +1425,10 @@ class ApiService {
       body: jsonEncode(filter.toJson()),
     );
     final json = jsonDecode(response.body);
-    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    _maybeHandleAuthExpiry(
+      response,
+      json is Map<String, dynamic> ? json : null,
+    );
     if (json is Map && json['status']?.toString() == '200') {
       final data = json['data'];
       if (data is List) {
@@ -1436,8 +1454,13 @@ class ApiService {
       body: jsonEncode(body),
     );
     final json = jsonDecode(response.body);
-    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
-    final message = json['message']?.toString() ?? (json['status']?.toString() == '200' ? 'Success' : 'Request failed');
+    _maybeHandleAuthExpiry(
+      response,
+      json is Map<String, dynamic> ? json : null,
+    );
+    final message =
+        json['message']?.toString() ??
+        (json['status']?.toString() == '200' ? 'Success' : 'Request failed');
     if (json['status']?.toString() != '200') {
       throw ApiException(message: message);
     }
@@ -1457,8 +1480,13 @@ class ApiService {
       body: jsonEncode({'speed_date_id': speedDateId}),
     );
     final json = jsonDecode(response.body);
-    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
-    final message = json['message']?.toString() ?? (json['status']?.toString() == '200' ? 'Success' : 'Request failed');
+    _maybeHandleAuthExpiry(
+      response,
+      json is Map<String, dynamic> ? json : null,
+    );
+    final message =
+        json['message']?.toString() ??
+        (json['status']?.toString() == '200' ? 'Success' : 'Request failed');
     if (json['status']?.toString() != '200') {
       throw ApiException(message: message);
     }
@@ -1475,7 +1503,10 @@ class ApiService {
       headers: _speedDateHeaders(token, sign),
     );
     final json = jsonDecode(response.body);
-    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    _maybeHandleAuthExpiry(
+      response,
+      json is Map<String, dynamic> ? json : null,
+    );
     if (json is Map<String, dynamic>) {
       return json;
     }
@@ -1503,8 +1534,12 @@ class ApiService {
       }),
     );
     final json = jsonDecode(response.body);
-    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
-    return json['status']?.toString() == '200' && json['data']?.toString() == '1';
+    _maybeHandleAuthExpiry(
+      response,
+      json is Map<String, dynamic> ? json : null,
+    );
+    return json['status']?.toString() == '200' &&
+        json['data']?.toString() == '1';
   }
 
   Future<SingleUserProfile> getSingleUserProfileDetail({
@@ -1520,11 +1555,16 @@ class ApiService {
       body: jsonEncode({'user_id': userId}),
     );
     final json = jsonDecode(response.body);
-    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    _maybeHandleAuthExpiry(
+      response,
+      json is Map<String, dynamic> ? json : null,
+    );
     if (json['status']?.toString() == '200') {
       return SingleUserProfile(Map<String, dynamic>.from(json['data'] as Map));
     }
-    throw ApiException(message: json['message']?.toString() ?? 'Unable to load profile');
+    throw ApiException(
+      message: json['message']?.toString() ?? 'Unable to load profile',
+    );
   }
 
   Future<List<ProfileImage>> getProfileImages({
@@ -1539,11 +1579,17 @@ class ApiService {
       body: jsonEncode({'user_id': userId}),
     );
     final json = jsonDecode(response.body);
-    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    _maybeHandleAuthExpiry(
+      response,
+      json is Map<String, dynamic> ? json : null,
+    );
     if (json['status']?.toString() != '200') return <ProfileImage>[];
     final data = json['data'];
     if (data is! List) return <ProfileImage>[];
-    return data.whereType<Map>().map((e) => ProfileImage(Map<String, dynamic>.from(e))).toList();
+    return data
+        .whereType<Map>()
+        .map((e) => ProfileImage(Map<String, dynamic>.from(e)))
+        .toList();
   }
 
   Future<List<ProfileAlbum>> getAlbums({
@@ -1558,11 +1604,17 @@ class ApiService {
       body: jsonEncode({'user_id': userId}),
     );
     final json = jsonDecode(response.body);
-    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    _maybeHandleAuthExpiry(
+      response,
+      json is Map<String, dynamic> ? json : null,
+    );
     if (json['status']?.toString() != '200') return <ProfileAlbum>[];
     final data = json['data'];
     if (data is! List) return <ProfileAlbum>[];
-    return data.whereType<Map>().map((e) => ProfileAlbum(Map<String, dynamic>.from(e))).toList();
+    return data
+        .whereType<Map>()
+        .map((e) => ProfileAlbum(Map<String, dynamic>.from(e)))
+        .toList();
   }
 
   Future<List<ProfileVideo>> getApprovedVideos({
@@ -1570,18 +1622,26 @@ class ApiService {
     required String sign,
     required String userId,
   }) async {
-    final uri = Uri.parse('$_baseUrl/App/profile/signle_user_profile_approve_video');
+    final uri = Uri.parse(
+      '$_baseUrl/App/profile/signle_user_profile_approve_video',
+    );
     final response = await _client.post(
       uri,
       headers: _speedDateHeaders(token, sign),
       body: jsonEncode({'user_id': userId}),
     );
     final json = jsonDecode(response.body);
-    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    _maybeHandleAuthExpiry(
+      response,
+      json is Map<String, dynamic> ? json : null,
+    );
     if (json['status']?.toString() != '200') return <ProfileVideo>[];
     final data = json['data'];
     if (data is! List) return <ProfileVideo>[];
-    return data.whereType<Map>().map((e) => ProfileVideo(Map<String, dynamic>.from(e))).toList();
+    return data
+        .whereType<Map>()
+        .map((e) => ProfileVideo(Map<String, dynamic>.from(e)))
+        .toList();
   }
 
   Future<List<AlbumMedia>> getAlbumMedia({
@@ -1594,17 +1654,20 @@ class ApiService {
     final response = await _client.post(
       uri,
       headers: _speedDateHeaders(token, sign),
-      body: jsonEncode({
-        'album_id': albumId,
-        'user_id': userId,
-      }),
+      body: jsonEncode({'album_id': albumId, 'user_id': userId}),
     );
     final json = jsonDecode(response.body);
-    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    _maybeHandleAuthExpiry(
+      response,
+      json is Map<String, dynamic> ? json : null,
+    );
     if (json['status']?.toString() != '200') return <AlbumMedia>[];
     final data = json['data'];
     if (data is! List) return <AlbumMedia>[];
-    return data.whereType<Map>().map((e) => AlbumMedia(Map<String, dynamic>.from(e))).toList();
+    return data
+        .whereType<Map>()
+        .map((e) => AlbumMedia(Map<String, dynamic>.from(e)))
+        .toList();
   }
 
   Future<void> insertWhoIViewed({
@@ -1624,7 +1687,10 @@ class ApiService {
       }),
     );
     final json = jsonDecode(response.body);
-    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    _maybeHandleAuthExpiry(
+      response,
+      json is Map<String, dynamic> ? json : null,
+    );
   }
 
   Future<ProfileInteractionState> getInteractionState({
@@ -1645,7 +1711,10 @@ class ApiService {
         }),
       );
       final json = jsonDecode(response.body);
-      _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+      _maybeHandleAuthExpiry(
+        response,
+        json is Map<String, dynamic> ? json : null,
+      );
       return json is Map<String, dynamic> ? json : <String, dynamic>{};
     }
 
@@ -1771,13 +1840,13 @@ class ApiService {
     final response = await _client.post(
       uri,
       headers: _speedDateHeaders(token, sign),
-      body: jsonEncode({
-        'sendor_id': senderId,
-        'recieved_id': receivedId,
-      }),
+      body: jsonEncode({'sendor_id': senderId, 'recieved_id': receivedId}),
     );
     final json = jsonDecode(response.body);
-    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    _maybeHandleAuthExpiry(
+      response,
+      json is Map<String, dynamic> ? json : null,
+    );
     if (json['status']?.toString() == '200' && json['data'] is Map) {
       return (json['data'] as Map)['message']?.toString();
     }
@@ -1810,9 +1879,15 @@ class ApiService {
       body: jsonEncode(body),
     );
     final json = jsonDecode(response.body);
-    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
-    final message = json['message']?.toString() ?? (json['status']?.toString() == '200' ? 'Success' : 'Request failed');
-    if (json['status']?.toString() != '200') throw ApiException(message: message);
+    _maybeHandleAuthExpiry(
+      response,
+      json is Map<String, dynamic> ? json : null,
+    );
+    final message =
+        json['message']?.toString() ??
+        (json['status']?.toString() == '200' ? 'Success' : 'Request failed');
+    if (json['status']?.toString() != '200')
+      throw ApiException(message: message);
     return message;
   }
 
@@ -1820,7 +1895,8 @@ class ApiService {
   // LANDING PAGE API METHODS
   // ═══════════════════════════════════════════════════════════════════
 
-  static const String _crmBase = 'https://crm.technoderivation.com/api/App/admin/user';
+  static const String _crmBase =
+      'https://crm.technoderivation.com/api/App/admin/user';
   static const String _ipApiUrl = 'https://ipapi.co/json/';
 
   Future<bool> subscribeNewsletter(String email) async {
@@ -1896,7 +1972,9 @@ class ApiService {
   // GOOGLE PLACES API METHODS
   // ═══════════════════════════════════════════════════════════════════
 
-  Future<List<LocationSuggestion>> searchPlacesAutocomplete(String input) async {
+  Future<List<LocationSuggestion>> searchPlacesAutocomplete(
+    String input,
+  ) async {
     final uri = Uri.parse(
       'https://maps.googleapis.com/maps/api/place/autocomplete/json?input=${Uri.encodeQueryComponent(input)}&key=AIzaSyDTYoTj_UeBdzy9d3_-kNngDpwqQIzKDJk',
     );
@@ -1948,14 +2026,19 @@ class ApiService {
     required String token,
     required String sign,
   }) async {
-    final uri = Uri.parse('$_baseUrl/App/payperclick/get_chocolate_factory_data');
+    final uri = Uri.parse(
+      '$_baseUrl/App/payperclick/get_chocolate_factory_data',
+    );
     final response = await _client.post(
       uri,
       headers: _speedDateHeaders(token, sign),
       body: jsonEncode({'user_type': 'me'}),
     );
     final json = jsonDecode(response.body);
-    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    _maybeHandleAuthExpiry(
+      response,
+      json is Map<String, dynamic> ? json : null,
+    );
     return json is Map<String, dynamic> ? json : <String, dynamic>{};
   }
 
@@ -1970,7 +2053,9 @@ class ApiService {
     required int weightMax,
     required List<String> preferences,
   }) async {
-    final uri = Uri.parse('$_baseUrl/App/payperclick/get_all_chocolate_factory_data');
+    final uri = Uri.parse(
+      '$_baseUrl/App/payperclick/get_all_chocolate_factory_data',
+    );
     final response = await _client.post(
       uri,
       headers: _speedDateHeaders(token, sign),
@@ -1985,7 +2070,10 @@ class ApiService {
       }),
     );
     final json = jsonDecode(response.body);
-    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    _maybeHandleAuthExpiry(
+      response,
+      json is Map<String, dynamic> ? json : null,
+    );
     return json is Map<String, dynamic> ? json : <String, dynamic>{};
   }
 
@@ -1994,14 +2082,19 @@ class ApiService {
     required String sign,
     required String id,
   }) async {
-    final uri = Uri.parse('$_baseUrl/App/payperclick/get_single_chocolate_factory');
+    final uri = Uri.parse(
+      '$_baseUrl/App/payperclick/get_single_chocolate_factory',
+    );
     final response = await _client.post(
       uri,
       headers: _speedDateHeaders(token, sign),
       body: jsonEncode({'id': id}),
     );
     final json = jsonDecode(response.body);
-    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    _maybeHandleAuthExpiry(
+      response,
+      json is Map<String, dynamic> ? json : null,
+    );
     return json is Map<String, dynamic> ? json : <String, dynamic>{};
   }
 
@@ -2010,14 +2103,19 @@ class ApiService {
     required String sign,
     required String payPerId,
   }) async {
-    final uri = Uri.parse('$_baseUrl/App/payperclick/get_user_calender_details');
+    final uri = Uri.parse(
+      '$_baseUrl/App/payperclick/get_user_calender_details',
+    );
     final response = await _client.post(
       uri,
       headers: _speedDateHeaders(token, sign),
       body: jsonEncode({'pay_per_id': payPerId}),
     );
     final json = jsonDecode(response.body);
-    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    _maybeHandleAuthExpiry(
+      response,
+      json is Map<String, dynamic> ? json : null,
+    );
     return json is Map<String, dynamic> ? json : <String, dynamic>{};
   }
 
@@ -2026,14 +2124,19 @@ class ApiService {
     required String sign,
     required String payPerId,
   }) async {
-    final uri = Uri.parse('$_baseUrl/App/payperclick/pay_per_user_approve_image');
+    final uri = Uri.parse(
+      '$_baseUrl/App/payperclick/pay_per_user_approve_image',
+    );
     final response = await _client.post(
       uri,
       headers: _speedDateHeaders(token, sign),
       body: jsonEncode({'pay_per_id': payPerId}),
     );
     final json = jsonDecode(response.body);
-    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    _maybeHandleAuthExpiry(
+      response,
+      json is Map<String, dynamic> ? json : null,
+    );
     return json is Map<String, dynamic> ? json : <String, dynamic>{};
   }
 
@@ -2042,14 +2145,19 @@ class ApiService {
     required String sign,
     required String payPerId,
   }) async {
-    final uri = Uri.parse('$_baseUrl/App/payperclick/pay_per_user_approve_video');
+    final uri = Uri.parse(
+      '$_baseUrl/App/payperclick/pay_per_user_approve_video',
+    );
     final response = await _client.post(
       uri,
       headers: _speedDateHeaders(token, sign),
       body: jsonEncode({'pay_per_id': payPerId}),
     );
     final json = jsonDecode(response.body);
-    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    _maybeHandleAuthExpiry(
+      response,
+      json is Map<String, dynamic> ? json : null,
+    );
     return json is Map<String, dynamic> ? json : <String, dynamic>{};
   }
 
@@ -2065,7 +2173,10 @@ class ApiService {
       body: jsonEncode({'pay_per_id': payPerId}),
     );
     final json = jsonDecode(response.body);
-    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    _maybeHandleAuthExpiry(
+      response,
+      json is Map<String, dynamic> ? json : null,
+    );
     return json is Map<String, dynamic> ? json : <String, dynamic>{};
   }
 
@@ -2087,7 +2198,10 @@ class ApiService {
       }),
     );
     final json = jsonDecode(response.body);
-    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    _maybeHandleAuthExpiry(
+      response,
+      json is Map<String, dynamic> ? json : null,
+    );
     return json is Map<String, dynamic> ? json : <String, dynamic>{};
   }
 
@@ -2101,7 +2215,10 @@ class ApiService {
       headers: _speedDateHeaders(token, sign),
     );
     final json = jsonDecode(response.body);
-    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    _maybeHandleAuthExpiry(
+      response,
+      json is Map<String, dynamic> ? json : null,
+    );
     return json is Map<String, dynamic> ? json : <String, dynamic>{};
   }
 
@@ -2109,13 +2226,18 @@ class ApiService {
     required String token,
     required String sign,
   }) async {
-    final uri = Uri.parse('$_baseUrl/App/payperclick/check_chocolate_factory_post');
+    final uri = Uri.parse(
+      '$_baseUrl/App/payperclick/check_chocolate_factory_post',
+    );
     final response = await _client.get(
       uri,
       headers: _speedDateHeaders(token, sign),
     );
     final json = jsonDecode(response.body);
-    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    _maybeHandleAuthExpiry(
+      response,
+      json is Map<String, dynamic> ? json : null,
+    );
     return json is Map<String, dynamic> ? json : <String, dynamic>{};
   }
 
@@ -2123,13 +2245,18 @@ class ApiService {
     required String token,
     required String sign,
   }) async {
-    final uri = Uri.parse('$_baseUrl/App/payperclick/check_chocolate_factory_popup');
+    final uri = Uri.parse(
+      '$_baseUrl/App/payperclick/check_chocolate_factory_popup',
+    );
     final response = await _client.get(
       uri,
       headers: _speedDateHeaders(token, sign),
     );
     final json = jsonDecode(response.body);
-    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    _maybeHandleAuthExpiry(
+      response,
+      json is Map<String, dynamic> ? json : null,
+    );
     return json is Map<String, dynamic> ? json : <String, dynamic>{};
   }
 
@@ -2149,7 +2276,10 @@ class ApiService {
       body: jsonEncode(filter),
     );
     final json = jsonDecode(response.body);
-    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    _maybeHandleAuthExpiry(
+      response,
+      json is Map<String, dynamic> ? json : null,
+    );
     return json is Map<String, dynamic> ? json : <String, dynamic>{};
   }
 
@@ -2171,7 +2301,10 @@ class ApiService {
       }),
     );
     final json = jsonDecode(response.body);
-    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    _maybeHandleAuthExpiry(
+      response,
+      json is Map<String, dynamic> ? json : null,
+    );
     return json is Map<String, dynamic> ? json : <String, dynamic>{};
   }
 
@@ -2191,7 +2324,10 @@ class ApiService {
       body: jsonEncode(filter),
     );
     final json = jsonDecode(response.body);
-    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    _maybeHandleAuthExpiry(
+      response,
+      json is Map<String, dynamic> ? json : null,
+    );
     return json is Map<String, dynamic> ? json : <String, dynamic>{};
   }
 
@@ -2211,7 +2347,10 @@ class ApiService {
       body: jsonEncode(filter),
     );
     final json = jsonDecode(response.body);
-    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    _maybeHandleAuthExpiry(
+      response,
+      json is Map<String, dynamic> ? json : null,
+    );
     return json is Map<String, dynamic> ? json : <String, dynamic>{};
   }
 
@@ -2231,7 +2370,10 @@ class ApiService {
       body: jsonEncode(filter),
     );
     final json = jsonDecode(response.body);
-    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    _maybeHandleAuthExpiry(
+      response,
+      json is Map<String, dynamic> ? json : null,
+    );
     return json is Map<String, dynamic> ? json : <String, dynamic>{};
   }
 
@@ -2247,7 +2389,10 @@ class ApiService {
       body: jsonEncode({'delete_id': deleteId}),
     );
     final json = jsonDecode(response.body);
-    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    _maybeHandleAuthExpiry(
+      response,
+      json is Map<String, dynamic> ? json : null,
+    );
     return json is Map<String, dynamic> ? json : <String, dynamic>{};
   }
 
@@ -2267,7 +2412,10 @@ class ApiService {
       body: jsonEncode(filter),
     );
     final json = jsonDecode(response.body);
-    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    _maybeHandleAuthExpiry(
+      response,
+      json is Map<String, dynamic> ? json : null,
+    );
     return json is Map<String, dynamic> ? json : <String, dynamic>{};
   }
 
@@ -2276,18 +2424,22 @@ class ApiService {
     required String sign,
     required String senderId,
     required String status,
+    String? friendRequestId,
   }) async {
     final uri = Uri.parse('$_baseUrl/App/feed/accept_friend_request');
     final response = await _client.post(
       uri,
       headers: _speedDateHeaders(token, sign),
       body: jsonEncode({
-        'sendor_id': senderId,
+        'id': friendRequestId ?? senderId,
         'status': status,
       }),
     );
     final json = jsonDecode(response.body);
-    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    _maybeHandleAuthExpiry(
+      response,
+      json is Map<String, dynamic> ? json : null,
+    );
     return json is Map<String, dynamic> ? json : <String, dynamic>{};
   }
 
@@ -2318,11 +2470,17 @@ class ApiService {
     final uri = Uri.parse('$_baseUrl/App/user/edit_single_profile_details');
     final response = await _client.post(
       uri,
-      headers: {..._buildHeaders(token: token), 'Content-Type': 'application/json'},
+      headers: {
+        ..._buildHeaders(token: token),
+        'Content-Type': 'application/json',
+      },
       body: jsonEncode(body),
     );
     final json = jsonDecode(response.body);
-    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    _maybeHandleAuthExpiry(
+      response,
+      json is Map<String, dynamic> ? json : null,
+    );
     return json is Map<String, dynamic> ? json : <String, dynamic>{};
   }
 
@@ -2333,11 +2491,17 @@ class ApiService {
     final uri = Uri.parse('$_baseUrl/App/user/edit_couple_profile_details');
     final response = await _client.post(
       uri,
-      headers: {..._buildHeaders(token: token), 'Content-Type': 'application/json'},
+      headers: {
+        ..._buildHeaders(token: token),
+        'Content-Type': 'application/json',
+      },
       body: jsonEncode(body),
     );
     final json = jsonDecode(response.body);
-    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    _maybeHandleAuthExpiry(
+      response,
+      json is Map<String, dynamic> ? json : null,
+    );
     return json is Map<String, dynamic> ? json : <String, dynamic>{};
   }
 
@@ -2350,20 +2514,24 @@ class ApiService {
       headers: _buildHeaders(token: token),
     );
     final json = jsonDecode(response.body);
-    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    _maybeHandleAuthExpiry(
+      response,
+      json is Map<String, dynamic> ? json : null,
+    );
     return json is Map<String, dynamic> ? json : <String, dynamic>{};
   }
 
-  Future<Map<String, dynamic>> getMyAlbums({
-    required String token,
-  }) async {
+  Future<Map<String, dynamic>> getMyAlbums({required String token}) async {
     final uri = Uri.parse('$_baseUrl/App/user/get_all_album');
     final response = await _client.get(
       uri,
       headers: _buildHeaders(token: token),
     );
     final json = jsonDecode(response.body);
-    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    _maybeHandleAuthExpiry(
+      response,
+      json is Map<String, dynamic> ? json : null,
+    );
     return json is Map<String, dynamic> ? json : <String, dynamic>{};
   }
 
@@ -2376,7 +2544,10 @@ class ApiService {
       headers: _buildHeaders(token: token),
     );
     final json = jsonDecode(response.body);
-    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    _maybeHandleAuthExpiry(
+      response,
+      json is Map<String, dynamic> ? json : null,
+    );
     return json is Map<String, dynamic> ? json : <String, dynamic>{};
   }
 
@@ -2389,7 +2560,10 @@ class ApiService {
       headers: _buildHeaders(token: token),
     );
     final json = jsonDecode(response.body);
-    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    _maybeHandleAuthExpiry(
+      response,
+      json is Map<String, dynamic> ? json : null,
+    );
     return json is Map<String, dynamic> ? json : <String, dynamic>{};
   }
 
@@ -2400,11 +2574,17 @@ class ApiService {
     final uri = Uri.parse('$_baseUrl/App/user/get_album_image');
     final response = await _client.post(
       uri,
-      headers: {..._buildHeaders(token: token), 'Content-Type': 'application/json'},
+      headers: {
+        ..._buildHeaders(token: token),
+        'Content-Type': 'application/json',
+      },
       body: jsonEncode({'album_id': albumId}),
     );
     final json = jsonDecode(response.body);
-    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    _maybeHandleAuthExpiry(
+      response,
+      json is Map<String, dynamic> ? json : null,
+    );
     return json is Map<String, dynamic> ? json : <String, dynamic>{};
   }
 
@@ -2416,11 +2596,17 @@ class ApiService {
     final uri = Uri.parse('$_baseUrl/App/user/create_profile_album');
     final response = await _client.post(
       uri,
-      headers: {..._buildHeaders(token: token), 'Content-Type': 'application/json'},
+      headers: {
+        ..._buildHeaders(token: token),
+        'Content-Type': 'application/json',
+      },
       body: jsonEncode({'album_name': name, 'album_password': password}),
     );
     final json = jsonDecode(response.body);
-    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    _maybeHandleAuthExpiry(
+      response,
+      json is Map<String, dynamic> ? json : null,
+    );
     return json is Map<String, dynamic> ? json : <String, dynamic>{};
   }
 
@@ -2431,7 +2617,10 @@ class ApiService {
     final uri = Uri.parse('$_baseUrl/App/upload/imageuploadMultiple');
     final response = await _client.post(
       uri,
-      headers: {..._buildHeaders(token: token), 'Content-Type': 'application/json'},
+      headers: {
+        ..._buildHeaders(token: token),
+        'Content-Type': 'application/json',
+      },
       body: jsonEncode({
         'image': [
           {'image': base64Image},
@@ -2439,7 +2628,10 @@ class ApiService {
       }),
     );
     final json = jsonDecode(response.body);
-    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    _maybeHandleAuthExpiry(
+      response,
+      json is Map<String, dynamic> ? json : null,
+    );
     return json is Map<String, dynamic> ? json : <String, dynamic>{};
   }
 
@@ -2451,11 +2643,17 @@ class ApiService {
     final uri = Uri.parse('$_baseUrl/App/user/single_user_mutiple_album_image');
     final response = await _client.post(
       uri,
-      headers: {..._buildHeaders(token: token), 'Content-Type': 'application/json'},
+      headers: {
+        ..._buildHeaders(token: token),
+        'Content-Type': 'application/json',
+      },
       body: jsonEncode({'image': imageName, 'album_id': albumId}),
     );
     final json = jsonDecode(response.body);
-    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    _maybeHandleAuthExpiry(
+      response,
+      json is Map<String, dynamic> ? json : null,
+    );
     return json is Map<String, dynamic> ? json : <String, dynamic>{};
   }
 
@@ -2466,11 +2664,17 @@ class ApiService {
     final uri = Uri.parse('$_baseUrl/App/user/get_album_details');
     final response = await _client.post(
       uri,
-      headers: {..._buildHeaders(token: token), 'Content-Type': 'application/json'},
+      headers: {
+        ..._buildHeaders(token: token),
+        'Content-Type': 'application/json',
+      },
       body: jsonEncode({'album_id': albumId}),
     );
     final json = jsonDecode(response.body);
-    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    _maybeHandleAuthExpiry(
+      response,
+      json is Map<String, dynamic> ? json : null,
+    );
     return json is Map<String, dynamic> ? json : <String, dynamic>{};
   }
 
@@ -2483,7 +2687,10 @@ class ApiService {
     final uri = Uri.parse('$_baseUrl/App/user/update_profile_album');
     final response = await _client.post(
       uri,
-      headers: {..._buildHeaders(token: token), 'Content-Type': 'application/json'},
+      headers: {
+        ..._buildHeaders(token: token),
+        'Content-Type': 'application/json',
+      },
       body: jsonEncode({
         'album_id': albumId,
         'album_name': name,
@@ -2491,7 +2698,10 @@ class ApiService {
       }),
     );
     final json = jsonDecode(response.body);
-    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    _maybeHandleAuthExpiry(
+      response,
+      json is Map<String, dynamic> ? json : null,
+    );
     return json is Map<String, dynamic> ? json : <String, dynamic>{};
   }
 
@@ -2502,37 +2712,51 @@ class ApiService {
     final uri = Uri.parse('$_baseUrl/App/user/delete_album');
     final response = await _client.post(
       uri,
-      headers: {..._buildHeaders(token: token), 'Content-Type': 'application/json'},
+      headers: {
+        ..._buildHeaders(token: token),
+        'Content-Type': 'application/json',
+      },
       body: jsonEncode({'album_id': albumId}),
     );
     final json = jsonDecode(response.body);
-    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    _maybeHandleAuthExpiry(
+      response,
+      json is Map<String, dynamic> ? json : null,
+    );
     return json is Map<String, dynamic> ? json : <String, dynamic>{};
   }
 
   Future<Map<String, dynamic>> getMyApprovedVideos({
     required String token,
   }) async {
-    final uri = Uri.parse('$_baseUrl/App/user/signle_user_profile_approve_video');
+    final uri = Uri.parse(
+      '$_baseUrl/App/user/signle_user_profile_approve_video',
+    );
     final response = await _client.get(
       uri,
       headers: _buildHeaders(token: token),
     );
     final json = jsonDecode(response.body);
-    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    _maybeHandleAuthExpiry(
+      response,
+      json is Map<String, dynamic> ? json : null,
+    );
     return json is Map<String, dynamic> ? json : <String, dynamic>{};
   }
 
-  Future<Map<String, dynamic>> getPendingVideos({
-    required String token,
-  }) async {
-    final uri = Uri.parse('$_baseUrl/App/user/signle_user_profile_pending_video');
+  Future<Map<String, dynamic>> getPendingVideos({required String token}) async {
+    final uri = Uri.parse(
+      '$_baseUrl/App/user/signle_user_profile_pending_video',
+    );
     final response = await _client.get(
       uri,
       headers: _buildHeaders(token: token),
     );
     final json = jsonDecode(response.body);
-    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    _maybeHandleAuthExpiry(
+      response,
+      json is Map<String, dynamic> ? json : null,
+    );
     return json is Map<String, dynamic> ? json : <String, dynamic>{};
   }
 
@@ -2543,37 +2767,51 @@ class ApiService {
     final uri = Uri.parse('$_baseUrl/App/user/delete_profile_video');
     final response = await _client.post(
       uri,
-      headers: {..._buildHeaders(token: token), 'Content-Type': 'application/json'},
+      headers: {
+        ..._buildHeaders(token: token),
+        'Content-Type': 'application/json',
+      },
       body: jsonEncode({'video_id': videoId}),
     );
     final json = jsonDecode(response.body);
-    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    _maybeHandleAuthExpiry(
+      response,
+      json is Map<String, dynamic> ? json : null,
+    );
     return json is Map<String, dynamic> ? json : <String, dynamic>{};
   }
 
   Future<Map<String, dynamic>> getApprovedPhotos({
     required String token,
   }) async {
-    final uri = Uri.parse('$_baseUrl/App/user/signle_user_profile_approve_image');
+    final uri = Uri.parse(
+      '$_baseUrl/App/user/signle_user_profile_approve_image',
+    );
     final response = await _client.get(
       uri,
       headers: _buildHeaders(token: token),
     );
     final json = jsonDecode(response.body);
-    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    _maybeHandleAuthExpiry(
+      response,
+      json is Map<String, dynamic> ? json : null,
+    );
     return json is Map<String, dynamic> ? json : <String, dynamic>{};
   }
 
-  Future<Map<String, dynamic>> getPendingPhotos({
-    required String token,
-  }) async {
-    final uri = Uri.parse('$_baseUrl/App/user/signle_user_profile_pending_image');
+  Future<Map<String, dynamic>> getPendingPhotos({required String token}) async {
+    final uri = Uri.parse(
+      '$_baseUrl/App/user/signle_user_profile_pending_image',
+    );
     final response = await _client.get(
       uri,
       headers: _buildHeaders(token: token),
     );
     final json = jsonDecode(response.body);
-    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    _maybeHandleAuthExpiry(
+      response,
+      json is Map<String, dynamic> ? json : null,
+    );
     return json is Map<String, dynamic> ? json : <String, dynamic>{};
   }
 
@@ -2584,9 +2822,30 @@ class ApiService {
     final uri = Uri.parse('$_baseUrl/App/upload/imageupload');
     final response = await _client.post(
       uri,
-      headers: {..._buildHeaders(token: token), 'Content-Type': 'application/json'},
+      headers: {
+        ..._buildHeaders(token: token),
+        'Content-Type': 'application/json',
+      },
       body: jsonEncode({'image': base64Image}),
     );
+    final json = jsonDecode(response.body);
+    _maybeHandleAuthExpiry(
+      response,
+      json is Map<String, dynamic> ? json : null,
+    );
+    return json is Map<String, dynamic> ? json : <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> uploadRawImage({
+    required String token,
+    required String filePath,
+  }) async {
+    final uri = Uri.parse('$_baseUrl/App/upload/imageupload');
+    final request = http.MultipartRequest('POST', uri);
+    request.headers.addAll(_buildHeaders(token: token));
+    request.files.add(await http.MultipartFile.fromPath('file', filePath));
+    final streamed = await request.send();
+    final response = await http.Response.fromStream(streamed);
     final json = jsonDecode(response.body);
     _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
     return json is Map<String, dynamic> ? json : <String, dynamic>{};
@@ -2595,30 +2854,77 @@ class ApiService {
   Future<Map<String, dynamic>> linkProfileImage({
     required String token,
     required String imageName,
+    required String profileType,
   }) async {
     final uri = Uri.parse('$_baseUrl/App/user/upload_profile_image');
     final response = await _client.post(
       uri,
-      headers: {..._buildHeaders(token: token), 'Content-Type': 'application/json'},
-      body: jsonEncode({'profile_image': imageName}),
+      headers: {
+        ..._buildHeaders(token: token),
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode({
+        'image': imageName,
+        'profile_image': imageName,
+        'profile_type': profileType,
+      }),
     );
     final json = jsonDecode(response.body);
-    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    _maybeHandleAuthExpiry(
+      response,
+      json is Map<String, dynamic> ? json : null,
+    );
+    return json is Map<String, dynamic> ? json : <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> editProfileImage({
+    required String token,
+    required String imageId,
+    required String imageName,
+  }) async {
+    final uri = Uri.parse('$_baseUrl/App/user/edit_profile_image');
+    final response = await _client.post(
+      uri,
+      headers: {
+        ..._buildHeaders(token: token),
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode({
+        'image_id': imageId,
+        'image': imageName,
+      }),
+    );
+    final json = jsonDecode(response.body);
+    _maybeHandleAuthExpiry(
+      response,
+      json is Map<String, dynamic> ? json : null,
+    );
     return json is Map<String, dynamic> ? json : <String, dynamic>{};
   }
 
   Future<Map<String, dynamic>> uploadProfileVideo({
     required String token,
-    required String imageName,
+    required String profileVideo,
+    required String profileType,
   }) async {
     final uri = Uri.parse('$_baseUrl/App/user/upload_profile_video');
     final response = await _client.post(
       uri,
-      headers: {..._buildHeaders(token: token), 'Content-Type': 'application/json'},
-      body: jsonEncode({'video': imageName}),
+      headers: {
+        ..._buildHeaders(token: token),
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode({
+        'video': profileVideo,
+        'profile_video': profileVideo,
+        'profile_type': profileType,
+      }),
     );
     final json = jsonDecode(response.body);
-    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    _maybeHandleAuthExpiry(
+      response,
+      json is Map<String, dynamic> ? json : null,
+    );
     return json is Map<String, dynamic> ? json : <String, dynamic>{};
   }
 
@@ -2629,8 +2935,53 @@ class ApiService {
     final uri = Uri.parse('$_baseUrl/App/user/delete_profile_image');
     final response = await _client.post(
       uri,
-      headers: {..._buildHeaders(token: token), 'Content-Type': 'application/json'},
+      headers: {
+        ..._buildHeaders(token: token),
+        'Content-Type': 'application/json',
+      },
       body: jsonEncode({'image_id': imageId}),
+    );
+    final json = jsonDecode(response.body);
+    _maybeHandleAuthExpiry(
+      response,
+      json is Map<String, dynamic> ? json : null,
+    );
+    return json is Map<String, dynamic> ? json : <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> updateSetProfileImage({
+    required String token,
+    required String imageId,
+  }) async {
+    final uri = Uri.parse('$_baseUrl/App/user/update_set_profile_image');
+    final response = await _client.post(
+      uri,
+      headers: {
+        ..._buildHeaders(token: token),
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode({'image_id': imageId}),
+    );
+    final json = jsonDecode(response.body);
+    _maybeHandleAuthExpiry(
+      response,
+      json is Map<String, dynamic> ? json : null,
+    );
+    return json is Map<String, dynamic> ? json : <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> setApprovedAsProfileImage({
+    required String token,
+    required String imageName,
+  }) async {
+    final uri = Uri.parse('$_baseUrl/App/user/upload_profile_image');
+    final response = await _client.post(
+      uri,
+      headers: {
+        ..._buildHeaders(token: token),
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode({'image': imageName}),
     );
     final json = jsonDecode(response.body);
     _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
@@ -2644,11 +2995,17 @@ class ApiService {
     final uri = Uri.parse('$_baseUrl/App/user/edit_single_profile_interest');
     final response = await _client.post(
       uri,
-      headers: {..._buildHeaders(token: token), 'Content-Type': 'application/json'},
+      headers: {
+        ..._buildHeaders(token: token),
+        'Content-Type': 'application/json',
+      },
       body: jsonEncode(body),
     );
     final json = jsonDecode(response.body);
-    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    _maybeHandleAuthExpiry(
+      response,
+      json is Map<String, dynamic> ? json : null,
+    );
     return json is Map<String, dynamic> ? json : <String, dynamic>{};
   }
 
@@ -2662,9 +3019,598 @@ class ApiService {
       headers: _buildHeaders(token: token),
       body: jsonEncode({'event_id': eventId}),
     );
-    final Map<String, dynamic> body = jsonDecode(response.body) as Map<String, dynamic>;
+    final Map<String, dynamic> body =
+        jsonDecode(response.body) as Map<String, dynamic>;
     _maybeHandleAuthExpiry(response, body);
     return body;
+  }
+
+  // ---- MISSING APIS INTEGRATION ----
+
+  Future<Map<String, dynamic>> getUserVerification({
+    required String userId,
+    required String profileType,
+    required String username,
+  }) async {
+    final uri = Uri.parse('$_baseUrl/App/auth/get_user_verification');
+    final response = await _client.post(
+      uri,
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({
+        'user_id': userId,
+        'profile_type': profileType,
+        'username': username,
+      }),
+    );
+    final json = jsonDecode(response.body);
+    return json is Map<String, dynamic> ? json : <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> getTermPolicy() async {
+    final uri = Uri.parse('$_baseUrl/App/auth/term_policy');
+    final response = await _client.get(uri);
+    final json = jsonDecode(response.body);
+    return json is Map<String, dynamic> ? json : <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> getPrivacyPolicy() async {
+    final uri = Uri.parse('$_baseUrl/App/auth/privecy_policy');
+    final response = await _client.get(uri);
+    final json = jsonDecode(response.body);
+    return json is Map<String, dynamic> ? json : <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> getLandingPageData() async {
+    final uri = Uri.parse('$_baseUrl/App/auth/getLandingPageData');
+    final response = await _client.get(uri);
+    final json = jsonDecode(response.body);
+    return json is Map<String, dynamic> ? json : <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> updateSingleProfileInterest({
+    required String token,
+    required Map<String, dynamic> body,
+  }) async {
+    final uri = Uri.parse('$_baseUrl/App/user/update_single_profile_interest');
+    final response = await _client.post(
+      uri,
+      headers: {
+        ..._buildHeaders(token: token),
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode(body),
+    );
+    final json = jsonDecode(response.body);
+    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    return json is Map<String, dynamic> ? json : <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> updateCoupleProfileInterest({
+    required String token,
+    required Map<String, dynamic> body,
+  }) async {
+    final uri = Uri.parse('$_baseUrl/App/user/update_couple_profile_interest');
+    final response = await _client.post(
+      uri,
+      headers: {
+        ..._buildHeaders(token: token),
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode(body),
+    );
+    final json = jsonDecode(response.body);
+    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    return json is Map<String, dynamic> ? json : <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> getUserVideos({
+    required String token,
+    required String types,
+    required int page,
+  }) async {
+    final uri = Uri.parse('$_baseUrl/App/user/videos');
+    final response = await _client.post(
+      uri,
+      headers: {
+        ..._buildHeaders(token: token),
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode({
+        'types': types,
+        'page': page,
+      }),
+    );
+    final json = jsonDecode(response.body);
+    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    return json is Map<String, dynamic> ? json : <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> getAllPendingFriendRequests({
+    required String token,
+  }) async {
+    final uri = Uri.parse('$_baseUrl/App/feed/get_all_pending_friend_request');
+    final response = await _client.get(
+      uri,
+      headers: _buildHeaders(token: token),
+    );
+    final json = jsonDecode(response.body);
+    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    return json is Map<String, dynamic> ? json : <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> updateNotificationEventCount({
+    required String token,
+  }) async {
+    final uri = Uri.parse('$_baseUrl/App/notification/update_event_count');
+    final response = await _client.get(
+      uri,
+      headers: _buildHeaders(token: token),
+    );
+    final json = jsonDecode(response.body);
+    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    return json is Map<String, dynamic> ? json : <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> uploadPayPerClickImage({
+    required String token,
+    required String image,
+    required String price,
+  }) async {
+    final uri = Uri.parse('$_baseUrl/App/payperclick/upload_profile_image');
+    final response = await _client.post(
+      uri,
+      headers: {
+        ..._buildHeaders(token: token),
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode({
+        'image': image,
+        'price': price,
+      }),
+    );
+    final json = jsonDecode(response.body);
+    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    return json is Map<String, dynamic> ? json : <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> uploadPayPerClickVideo({
+    required String token,
+    required String video,
+    required String price,
+  }) async {
+    final uri = Uri.parse('$_baseUrl/App/payperclick/upload_profile_video');
+    final response = await _client.post(
+      uri,
+      headers: {
+        ..._buildHeaders(token: token),
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode({
+        'video': video,
+        'price': price,
+      }),
+    );
+    final json = jsonDecode(response.body);
+    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    return json is Map<String, dynamic> ? json : <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> deletePayPerClickImage({
+    required String token,
+    required String imageId,
+  }) async {
+    final uri = Uri.parse('$_baseUrl/App/payperclick/delete_profile_image');
+    final response = await _client.post(
+      uri,
+      headers: {
+        ..._buildHeaders(token: token),
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode({'image_id': imageId}),
+    );
+    final json = jsonDecode(response.body);
+    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    return json is Map<String, dynamic> ? json : <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> deletePayPerClickVideo({
+    required String token,
+    required String videoId,
+  }) async {
+    final uri = Uri.parse('$_baseUrl/App/payperclick/delete_profile_video');
+    final response = await _client.post(
+      uri,
+      headers: {
+        ..._buildHeaders(token: token),
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode({'video_id': videoId}),
+    );
+    final json = jsonDecode(response.body);
+    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    return json is Map<String, dynamic> ? json : <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> editPayPerClickImage({
+    required String token,
+    required String imageId,
+    required String price,
+  }) async {
+    final uri = Uri.parse('$_baseUrl/App/payperclick/edit_profile_image');
+    final response = await _client.post(
+      uri,
+      headers: {
+        ..._buildHeaders(token: token),
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode({
+        'image_id': imageId,
+        'price': price,
+      }),
+    );
+    final json = jsonDecode(response.body);
+    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    return json is Map<String, dynamic> ? json : <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> getAllPayPerPrice({
+    required String token,
+    required String type,
+    required int page,
+  }) async {
+    final uri = Uri.parse('$_baseUrl/App/payperclick/get_all_pay_per_price');
+    final response = await _client.post(
+      uri,
+      headers: {
+        ..._buildHeaders(token: token),
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode({
+        'type': type,
+        'page': page,
+      }),
+    );
+    final json = jsonDecode(response.body);
+    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    return json is Map<String, dynamic> ? json : <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> savePayPerImagePayment({
+    required String token,
+    required String payPerId,
+    required String paymentNonce,
+    required String amount,
+  }) async {
+    final uri = Uri.parse('$_baseUrl/App/payperclick/save_pay_per_image_payment');
+    final response = await _client.post(
+      uri,
+      headers: {
+        ..._buildHeaders(token: token),
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode({
+        'pay_per_id': payPerId,
+        'paymentNonce': paymentNonce,
+        'amount': amount,
+      }),
+    );
+    final json = jsonDecode(response.body);
+    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    return json is Map<String, dynamic> ? json : <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> savePayPerVideoPayment({
+    required String token,
+    required String payPerId,
+    required String paymentNonce,
+    required String amount,
+  }) async {
+    final uri = Uri.parse('$_baseUrl/App/payperclick/save_pay_per_video_payment');
+    final response = await _client.post(
+      uri,
+      headers: {
+        ..._buildHeaders(token: token),
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode({
+        'pay_per_id': payPerId,
+        'paymentNonce': paymentNonce,
+        'amount': amount,
+      }),
+    );
+    final json = jsonDecode(response.body);
+    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    return json is Map<String, dynamic> ? json : <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> showImageAllPayment({
+    required String token,
+    required String imageId,
+  }) async {
+    final uri = Uri.parse('$_baseUrl/App/payperclick/show_image_all_payment');
+    final response = await _client.post(
+      uri,
+      headers: {
+        ..._buildHeaders(token: token),
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode({'image_id': imageId}),
+    );
+    final json = jsonDecode(response.body);
+    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    return json is Map<String, dynamic> ? json : <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> showVideoAllPayment({
+    required String token,
+    required String videoId,
+  }) async {
+    final uri = Uri.parse('$_baseUrl/App/payperclick/show_video_all_payment');
+    final response = await _client.post(
+      uri,
+      headers: {
+        ..._buildHeaders(token: token),
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode({'video_id': videoId}),
+    );
+    final json = jsonDecode(response.body);
+    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    return json is Map<String, dynamic> ? json : <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> getSingleUserProfileApproveImage({
+    required String token,
+    required String userId,
+  }) async {
+    final uri = Uri.parse('$_baseUrl/App/payperclick/signle_user_profile_approve_image');
+    final response = await _client.post(
+      uri,
+      headers: {
+        ..._buildHeaders(token: token),
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode({'user_id': userId}),
+    );
+    final json = jsonDecode(response.body);
+    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    return json is Map<String, dynamic> ? json : <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> getSingleUserProfileApproveVideo({
+    required String token,
+    required String userId,
+  }) async {
+    final uri = Uri.parse('$_baseUrl/App/payperclick/signle_user_profile_approve_video');
+    final response = await _client.post(
+      uri,
+      headers: {
+        ..._buildHeaders(token: token),
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode({'user_id': userId}),
+    );
+    final json = jsonDecode(response.body);
+    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    return json is Map<String, dynamic> ? json : <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> getSingleUserProfilePendingImage({
+    required String token,
+    required String userId,
+  }) async {
+    final uri = Uri.parse('$_baseUrl/App/payperclick/signle_user_profile_pending_image');
+    final response = await _client.post(
+      uri,
+      headers: {
+        ..._buildHeaders(token: token),
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode({'user_id': userId}),
+    );
+    final json = jsonDecode(response.body);
+    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    return json is Map<String, dynamic> ? json : <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> getSingleUserProfilePendingVideo({
+    required String token,
+    required String userId,
+  }) async {
+    final uri = Uri.parse('$_baseUrl/App/payperclick/signle_user_profile_pending_video');
+    final response = await _client.post(
+      uri,
+      headers: {
+        ..._buildHeaders(token: token),
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode({'user_id': userId}),
+    );
+    final json = jsonDecode(response.body);
+    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    return json is Map<String, dynamic> ? json : <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> saveChocolateData({
+    required String token,
+    required Map<String, dynamic> body,
+  }) async {
+    final uri = Uri.parse('$_baseUrl/App/payperclick/save_chocolate_data');
+    final response = await _client.post(
+      uri,
+      headers: {
+        ..._buildHeaders(token: token),
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode(body),
+    );
+    final json = jsonDecode(response.body);
+    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    return json is Map<String, dynamic> ? json : <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> updateChocolateData({
+    required String token,
+    required Map<String, dynamic> body,
+  }) async {
+    final uri = Uri.parse('$_baseUrl/App/payperclick/update_chocolate_data');
+    final response = await _client.post(
+      uri,
+      headers: {
+        ..._buildHeaders(token: token),
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode(body),
+    );
+    final json = jsonDecode(response.body);
+    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    return json is Map<String, dynamic> ? json : <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> saveFeedback({
+    required String token,
+    required String feedback,
+    required double rating,
+  }) async {
+    final uri = Uri.parse('$_baseUrl/App/payperclick/save_feedback');
+    final response = await _client.post(
+      uri,
+      headers: {
+        ..._buildHeaders(token: token),
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode({
+        'feedback': feedback,
+        'rating': rating,
+      }),
+    );
+    final json = jsonDecode(response.body);
+    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    return json is Map<String, dynamic> ? json : <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> addCalendarData({
+    required String token,
+    required String date,
+    required String startTime,
+    required String endTime,
+    required String title,
+    required String description,
+  }) async {
+    final uri = Uri.parse('$_baseUrl/App/payperclick/add_calender_data');
+    final response = await _client.post(
+      uri,
+      headers: {
+        ..._buildHeaders(token: token),
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode({
+        'date': date,
+        'start_time': startTime,
+        'end_time': endTime,
+        'title': title,
+        'description': description,
+      }),
+    );
+    final json = jsonDecode(response.body);
+    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    return json is Map<String, dynamic> ? json : <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> getCalendarDetails({
+    required String token,
+    required String date,
+  }) async {
+    final uri = Uri.parse('$_baseUrl/App/payperclick/get_calender_details');
+    final response = await _client.post(
+      uri,
+      headers: {
+        ..._buildHeaders(token: token),
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode({'date': date}),
+    );
+    final json = jsonDecode(response.body);
+    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    return json is Map<String, dynamic> ? json : <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> removeCalendarDetails({
+    required String token,
+    required String calendarId,
+  }) async {
+    final uri = Uri.parse('$_baseUrl/App/payperclick/remove_calender_details');
+    final response = await _client.post(
+      uri,
+      headers: {
+        ..._buildHeaders(token: token),
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode({'calender_id': calendarId}),
+    );
+    final json = jsonDecode(response.body);
+    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    return json is Map<String, dynamic> ? json : <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> uploadRawVideo({
+    required String token,
+    required String filePath,
+  }) async {
+    final uri = Uri.parse('$_baseUrl/App/upload/videoupload');
+    final request = http.MultipartRequest('POST', uri);
+    request.headers.addAll(_buildHeaders(token: token));
+    request.files.add(await http.MultipartFile.fromPath('file', filePath));
+    final streamed = await request.send();
+    final response = await http.Response.fromStream(streamed);
+    final json = jsonDecode(response.body);
+    _maybeHandleAuthExpiry(response, json is Map<String, dynamic> ? json : null);
+    return json is Map<String, dynamic> ? json : <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> nodeUserLogin({
+    required String username,
+    required String accessToken,
+    required String user,
+  }) async {
+    final uri = Uri.parse('https://node.technoderivation.com:3301/user/login');
+    final response = await _client.post(
+      uri,
+      headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+      body: {
+        'username': username,
+        'Access-Token': accessToken,
+        'user': user,
+      },
+    );
+    final json = jsonDecode(response.body);
+    return json is Map<String, dynamic> ? json : <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> addBeatflirtEventNewsletter({
+    required String email,
+  }) async {
+    final uri = Uri.parse('https://crm.technoderivation.com/api/App/admin/user/add_beatflirt_event_newsletter');
+    final response = await _client.post(
+      uri,
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({'email': email}),
+    );
+    final json = jsonDecode(response.body);
+    return json is Map<String, dynamic> ? json : <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> addBeatflirtEventQuery({
+    required Map<String, dynamic> body,
+  }) async {
+    final uri = Uri.parse('https://crm.technoderivation.com/api/App/admin/user/add_beatflirt_event_query');
+    final response = await _client.post(
+      uri,
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode(body),
+    );
+    final json = jsonDecode(response.body);
+    return json is Map<String, dynamic> ? json : <String, dynamic>{};
   }
 
 }
@@ -2678,7 +3624,6 @@ class ApiException implements Exception {
   @override
   String toString() => 'ApiException: $message (Code: $statusCode)';
 }
-
 
 class LoggingClient extends http.BaseClient {
   final http.Client _inner;
@@ -2723,7 +3668,9 @@ class LoggingClient extends http.BaseClient {
     if (bodyString.length < 10000) {
       debugPrint('🟢 [RESPONSE BODY] -> $bodyString');
     } else {
-      debugPrint('🟢 [RESPONSE BODY] -> (Too large to print, ${bodyString.length} bytes)');
+      debugPrint(
+        '🟢 [RESPONSE BODY] -> (Too large to print, ${bodyString.length} bytes)',
+      );
     }
 
     return http.StreamedResponse(

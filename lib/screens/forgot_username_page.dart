@@ -132,7 +132,7 @@ class ForgotUsernamePageState extends ConsumerState<ForgotUsernamePage> {
             child: Image.asset(
               backgroundImage,
               fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) {
+              errorBuilder: (_, _, _) {
                 return Container(
                   decoration: const BoxDecoration(
                     gradient: LinearGradient(
@@ -214,7 +214,7 @@ class ForgotUsernamePageState extends ConsumerState<ForgotUsernamePage> {
                       logoImage,
                       width: 125,
                       fit: BoxFit.contain,
-                      errorBuilder: (_, __, ___) {
+                      errorBuilder: (_, _, _) {
                         return const Text(
                           "Beat Flirt",
                           style: TextStyle(

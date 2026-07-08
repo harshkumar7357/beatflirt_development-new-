@@ -561,11 +561,11 @@ class _TermsSheetBodyState extends ConsumerState<_TermsSheetBody> {
                             vertical: 8,
                           ),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF8B0045).withOpacity(0.08),
+                            color: const Color(0xFF8B0045).withValues(alpha: 0.08),
                             borderRadius: BorderRadius.circular(8),
                             border: Border.all(
                               color:
-                                  const Color(0xFF8B0045).withOpacity(0.2),
+                                  const Color(0xFF8B0045).withValues(alpha: 0.2),
                             ),
                           ),
                           child: const Row(

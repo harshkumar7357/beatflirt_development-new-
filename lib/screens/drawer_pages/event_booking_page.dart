@@ -321,7 +321,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                color: Colors.black.withOpacity(0.6),
+                color: Colors.black.withValues(alpha: 0.6),
                 fontSize: 12,
                 fontWeight: FontWeight.w500,
               ),
@@ -418,7 +418,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
               TextButton.icon(
                 style: TextButton.styleFrom(
                   foregroundColor: Colors.white,
-                  backgroundColor: Colors.white.withOpacity(.12),
+                  backgroundColor: Colors.white.withValues(alpha: .12),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 14,
                     vertical: 10,
@@ -868,7 +868,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       decoration: BoxDecoration(
         color: const Color(0xFFFBFBFB),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.black.withOpacity(.08)),
+        border: Border.all(color: Colors.black.withValues(alpha: .08)),
       ),
       child: Column(
         children: [
@@ -956,7 +956,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.black.withOpacity(.08)),
+        border: Border.all(color: Colors.black.withValues(alpha: .08)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1107,7 +1107,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                             !selected &&
                             (usedElsewhere || assigned.length >= capacity);
                         return FilterChip(
-                          selectedColor: _pink.withOpacity(.18),
+                          selectedColor: _pink.withValues(alpha: .18),
                           checkmarkColor: _pink,
                           selected: selected,
                           label: Text(
@@ -1164,7 +1164,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        border: Border.all(color: Colors.black.withOpacity(.08)),
+        border: Border.all(color: Colors.black.withValues(alpha: .08)),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
@@ -1242,7 +1242,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                       width: selected ? 1.5 : 1.0,
                     ),
                   ),
-                  color: selected ? Colors.black.withOpacity(0.04) : Colors.transparent,
+                  color: selected ? Colors.black.withValues(alpha: 0.04) : Colors.transparent,
                   clipBehavior: Clip.antiAlias,
                   child: RadioListTile<String>(
                     title: Text(
@@ -1348,7 +1348,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
               Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: DropdownButtonFormField<int>(
-                  value: _partialInstallments,
+                  initialValue: _partialInstallments,
                   decoration: InputDecoration(
                     labelText: 'Installments',
                     labelStyle: const TextStyle(color: Colors.black, fontWeight: FontWeight.w500),
@@ -1513,7 +1513,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
           margin: const EdgeInsets.only(bottom: 12),
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            border: Border.all(color: Colors.black.withOpacity(.08)),
+            border: Border.all(color: Colors.black.withValues(alpha: .08)),
             borderRadius: BorderRadius.circular(12),
           ),
           child: Column(
@@ -1605,8 +1605,8 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                                                     child: InteractiveViewer(
                                                       child: CachedNetworkImage(
                                                         imageUrl: proofUrl,
-                                                        placeholder: (_, __) => const Center(child: CircularProgressIndicator()),
-                                                        errorWidget: (_, __, ___) => const Icon(Icons.broken_image, size: 64, color: Colors.white),
+                                                        placeholder: (_, _) => const Center(child: CircularProgressIndicator()),
+                                                        errorWidget: (_, _, _) => const Icon(Icons.broken_image, size: 64, color: Colors.white),
                                                       ),
                                                     ),
                                                   ),
@@ -1617,13 +1617,13 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                                                 height: 24,
                                                 width: 36,
                                                 fit: BoxFit.cover,
-                                                placeholder: (_, __) => Container(
+                                                placeholder: (_, _) => Container(
                                                   height: 24,
                                                   width: 36,
                                                   color: Colors.grey.shade200,
                                                   child: const Center(child: SizedBox(width: 8, height: 8, child: CircularProgressIndicator(strokeWidth: 1.5))),
                                                 ),
-                                                errorWidget: (_, __, ___) => const Icon(Icons.broken_image, size: 16),
+                                                errorWidget: (_, _, _) => const Icon(Icons.broken_image, size: 16),
                                               ),
                                             ),
                                           ),
@@ -1787,7 +1787,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: _primary.withOpacity(.06),
+                      color: _primary.withValues(alpha: .06),
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: const Row(
@@ -1868,7 +1868,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     };
     return DropdownButtonFormField<String>(
       isExpanded: true,
-      value: _billingMonth,
+      initialValue: _billingMonth,
       decoration: _inputDecoration('Expiration Month *'),
       validator: (v) => v == null ? 'Expiration month is required' : null,
       items: months.entries
@@ -1885,7 +1885,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     final years = List.generate(20, (i) => (_currentYear + i).toString());
     return DropdownButtonFormField<String>(
       isExpanded: true,
-      value: _billingYear,
+      initialValue: _billingYear,
       decoration: _inputDecoration('Expiration Year *'),
       validator: (v) => v == null ? 'Expiration year is required' : null,
       items: years
@@ -1901,7 +1901,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   Widget _countryDropdown(StateSetter setDialogState) {
     return DropdownButtonFormField<String>(
       isExpanded: true,
-      value: _billingCountryId,
+      initialValue: _billingCountryId,
       decoration: _inputDecoration('Country *'),
       validator: (v) => v == null ? 'Country is required' : null,
       items: _countries
@@ -1939,7 +1939,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
 
     return DropdownButtonFormField<String>(
       isExpanded: true,
-      value: selectedValue,
+      initialValue: selectedValue,
       decoration: _inputDecoration('State *'),
       validator: (v) => v == null ? 'State is required' : null,
       items: _states
@@ -1981,7 +1981,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
 
     return DropdownButtonFormField<String>(
       isExpanded: true,
-      value: selectedValue,
+      initialValue: selectedValue,
       decoration: _inputDecoration('City *'),
       validator: (v) => v == null ? 'City is required' : null,
       items: _cities
@@ -2010,7 +2010,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
           borderRadius: BorderRadius.circular(16),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(.06),
+              color: Colors.black.withValues(alpha: .06),
               blurRadius: 22,
               offset: const Offset(0, 8),
             ),
@@ -2035,7 +2035,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
-        color: _primary.withOpacity(.06),
+        color: _primary.withValues(alpha: .06),
         borderRadius: BorderRadius.circular(8),
       ),
       child: Row(
@@ -2165,10 +2165,10 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   Widget _networkImage(String url, {BoxFit fit = BoxFit.cover}) {
     if (url.isEmpty) {
       return Container(
-        color: _primary.withOpacity(.08),
+        color: _primary.withValues(alpha: .08),
         child: Icon(
           Icons.image_outlined,
-          color: _primary.withOpacity(.5),
+          color: _primary.withValues(alpha: .5),
           size: 42,
         ),
       );
@@ -2177,14 +2177,14 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   imageUrl: url,
   fit: fit,
       errorWidget: (_, url, __) => Container(
-        color: _primary.withOpacity(.08),
+        color: _primary.withValues(alpha: .08),
         child: Icon(
           Icons.broken_image_outlined,
-          color: _primary.withOpacity(.5),
+          color: _primary.withValues(alpha: .5),
         ),
       ),
       placeholder: (context, url) => Container(
-        color: _primary.withOpacity(.05),
+        color: _primary.withValues(alpha: .05),
         child: const Center(
           child: CircularProgressIndicator(strokeWidth: 2),
         ),
@@ -2934,7 +2934,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                           borderRadius: BorderRadius.circular(12),
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.black.withOpacity(0.04),
+                              color: Colors.black.withValues(alpha: 0.04),
                               blurRadius: 10,
                               offset: const Offset(0, 4),
                             ),

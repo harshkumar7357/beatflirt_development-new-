@@ -190,6 +190,9 @@ class AccountNotifier extends Notifier<AccountState> {
     if (oldPwd.isEmpty || newPwd.isEmpty || confirmPwd.isEmpty) {
       return 'Please fill all password fields';
     }
+    if (oldPwd == newPwd) {
+      return 'New password cannot be the same as old password';
+    }
     if (newPwd != confirmPwd) {
       return 'New password and confirm password must match';
     }

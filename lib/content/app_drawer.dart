@@ -220,7 +220,7 @@ class AppDrawer extends ConsumerWidget {
                   child: Image.asset(
                     'assets/logo/logo.png',
                     fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => const Icon(
+                    errorBuilder: (_, _, _) => const Icon(
                       Icons.favorite_rounded,
                       color: _textPrimary,
                       size: 22,

@@ -971,7 +971,7 @@ class _ValidationPageState extends State<ValidationPage> {
               Positioned.fill(
                 child: IgnorePointer(
                   child: Container(
-                    color: Colors.black.withOpacity(0.04),
+                    color: Colors.black.withValues(alpha: 0.04),
                     alignment: Alignment.topCenter,
                     padding: const EdgeInsets.only(top: 8),
                     child: const LinearProgressIndicator(

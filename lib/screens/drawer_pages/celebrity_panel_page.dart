@@ -1430,7 +1430,7 @@ class _CelebrityPanelPageState extends ConsumerState<CelebrityPanelPage>
                             shrinkWrap: true,
                             padding: EdgeInsets.zero,
                             itemCount: slots.length,
-                            separatorBuilder: (_, __) {
+                            separatorBuilder: (_, _) {
                               return const SizedBox(height: 8);
                             },
                             itemBuilder: (ctx, index) {

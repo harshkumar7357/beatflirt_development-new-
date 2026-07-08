@@ -756,6 +756,14 @@ class ProfileEditNotifier extends Notifier<ProfileEditState> {
           } catch (_) {
             debugPrint('⚠️ Could not refresh viewSingleProfileProvider (may not be registered)');
           }
+
+          // Refresh other profile components
+          try {
+            ref.read(profileProvider.notifier).fetchProfile();
+          } catch (_) {}
+
+          // Redirect to the home tab after saving
+          ref.read(profileTabProvider.notifier).state = 0;
         } else {
           CustomSnackbar.show(
             'Error',
@@ -785,6 +793,14 @@ class ProfileEditNotifier extends Notifier<ProfileEditState> {
           } catch (_) {
             debugPrint('⚠️ Could not refresh viewSingleProfileProvider');
           }
+
+          // Refresh other profile components
+          try {
+            ref.read(profileProvider.notifier).fetchProfile();
+          } catch (_) {}
+
+          // Redirect to the home tab after saving
+          ref.read(profileTabProvider.notifier).state = 0;
         } else {
           CustomSnackbar.show(
             'Error',

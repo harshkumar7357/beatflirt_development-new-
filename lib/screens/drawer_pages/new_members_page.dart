@@ -156,7 +156,7 @@ class _NewMembersScreenState extends State<NewMembersScreen> {
   Future<void> _openFilter() async {
     final result = await showDialog<_FilterDialogResult>(
       context: context,
-      barrierColor: Colors.black.withOpacity(0.20),
+      barrierColor: Colors.black.withValues(alpha: 0.20),
       builder: (context) => _FilterDialog(
         initialSortType: _sortType,
         initialProfileFilters: _profileFilters,
@@ -474,7 +474,7 @@ class _MatchBadge extends StatelessWidget {
         ),
         boxShadow: [
           BoxShadow(
-            color: _AppColors.hotPink.withOpacity(0.38),
+            color: _AppColors.hotPink.withValues(alpha: 0.38),
             blurRadius: 12,
             offset: const Offset(0, 5),
           ),
@@ -521,7 +521,7 @@ class _MatchBadge extends StatelessWidget {
 //         borderRadius: BorderRadius.circular(26),
 //         gradient: const LinearGradient(colors: [_AppColors.hotPink, _AppColors.purpleBadge]),
 //         boxShadow: [
-//           BoxShadow(color: _AppColors.hotPink.withOpacity(0.45), blurRadius: 18, offset: const Offset(0, 7)),
+//           BoxShadow(color: _AppColors.hotPink.withValues(alpha: 0.45), blurRadius: 18, offset: const Offset(0, 7)),
 //         ],
 //       ),
 //       child: Row(
@@ -617,7 +617,7 @@ class NewMemberCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(18),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withOpacity(0.22),
+                        color: Colors.black.withValues(alpha: 0.22),
                         blurRadius: 20,
                         offset: const Offset(0, 10),
                       ),
@@ -705,7 +705,7 @@ class NewMemberCard extends StatelessWidget {
                     border: Border.all(color: _AppColors.hotPink, width: 3),
                     boxShadow: [
                       BoxShadow(
-                        color: _AppColors.hotPink.withOpacity(0.25),
+                        color: _AppColors.hotPink.withValues(alpha: 0.25),
                         blurRadius: 12,
                       ),
                     ],
@@ -741,7 +741,7 @@ class _InsightBox extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.92),
+        color: Colors.white.withValues(alpha: 0.92),
         borderRadius: BorderRadius.circular(7),
       ),
       child: Row(
@@ -950,7 +950,7 @@ class _FilterDialogState extends State<_FilterDialog> {
             ),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(0.28),
+                color: Colors.black.withValues(alpha: 0.28),
                 blurRadius: 30,
                 offset: const Offset(0, 15),
               ),
@@ -975,7 +975,7 @@ class _FilterDialogState extends State<_FilterDialog> {
                   onTap: () => setState(() => _sortType = FilterSortType.all),
                 ),
                 const SizedBox(height: 12),
-                Divider(color: Colors.white.withOpacity(0.45), thickness: 1.1),
+                Divider(color: Colors.white.withValues(alpha: 0.45), thickness: 1.1),
                 const SizedBox(height: 10),
                 ...ProfileFilterType.values.map(
                   (type) => Padding(
@@ -1200,7 +1200,7 @@ class _SearchField extends StatelessWidget {
         fillColor: Colors.white,
         hintText: hint,
         hintStyle: TextStyle(
-          color: Colors.black.withOpacity(0.55),
+          color: Colors.black.withValues(alpha: 0.55),
           fontSize: fieldFontSize,
           fontWeight: FontWeight.w500,
         ),
@@ -1234,7 +1234,7 @@ class _DialogButton extends StatelessWidget {
     return SizedBox(
       height: 42,
       child: Material(
-        color: filled ? Colors.white : Colors.white.withOpacity(0.16),
+        color: filled ? Colors.white : Colors.white.withValues(alpha: 0.16),
         borderRadius: BorderRadius.circular(8),
         child: InkWell(
           borderRadius: BorderRadius.circular(8),

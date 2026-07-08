@@ -12,6 +12,7 @@ import 'package:beatflirt/core/utils/video_thumbnail_utils.dart';
 import 'package:beatflirt/model/my_profile_model.dart';
 import 'package:beatflirt/Api_services/api_service.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:beatflirt/providers/profile_provider.dart';
 
 // --- API CONFIG ---
 class _VideoApi {
@@ -27,10 +28,10 @@ class _VideoApi {
   static Future<String> uploadVideo({
     required String token,
     required String filePath,
+    required String profileType,
   }) async {
     final request = http.MultipartRequest('POST', Uri.parse(uploadUrl));
-    request.headers['Authorization'] = 'Bearer $token';
-    request.headers['access-token'] = token;
+    request.headers.addAll(ApiService.buildAuthHeaders(token: token));
     request.files.add(await http.MultipartFile.fromPath('video', filePath));
 
     final streamed = await request.send();
@@ -51,26 +52,34 @@ class _VideoApi {
     }
 
     final data = decoded['data'];
-    if (data is Map) {
-      final fileName = data['file_name']?.toString();
-      if (fileName != null && fileName.isNotEmpty) {
-        final linkRes = await ApiService().uploadProfileVideo(token: token, imageName: fileName);
-        if (linkRes['status'] == '200') {
-          final linkData = linkRes['data'];
-          if (linkData is Map) {
-            String fullPath = (linkData['full_path'] ?? linkData['profile_video'] ?? '').toString();
-            if (fullPath.isNotEmpty) {
-              if (fullPath.contains('public_html/app.beatflirtevent.com/')) {
-                fullPath = fullPath.replaceFirst(
-                  '/home/beatflirtevent/public_html/app.beatflirtevent.com/',
-                  'https://app.beatflirtevent.com/',
-                );
-              }
-              return fullPath;
+    String? fileName;
+    if (data is String) {
+      fileName = data;
+    } else if (data is Map) {
+      fileName = data['file_name']?.toString();
+    }
+
+    if (fileName != null && fileName.isNotEmpty) {
+      final linkRes = await ApiService().uploadProfileVideo(
+        token: token,
+        profileVideo: fileName,
+        profileType: profileType,
+      );
+      if (linkRes['status'] == '200' || linkRes['status']?.toString() == '200') {
+        final linkData = linkRes['data'];
+        if (linkData is Map) {
+          String fullPath = (linkData['full_path'] ?? linkData['profile_video'] ?? '').toString();
+          if (fullPath.isNotEmpty) {
+            if (fullPath.contains('public_html/app.beatflirtevent.com/')) {
+              fullPath = fullPath.replaceFirst(
+                '/home/beatflirtevent/public_html/app.beatflirtevent.com/',
+                'https://app.beatflirtevent.com/',
+              );
             }
+            return fullPath;
           }
-          return 'https://app.beatflirtevent.com/assets/images/$fileName';
         }
+        return 'https://app.beatflirtevent.com/assets/images/$fileName';
       }
     }
     return '';
@@ -84,6 +93,8 @@ class _VideoApi {
     final res = approved
         ? await api.getMyApprovedVideos(token: token)
         : await api.getPendingVideos(token: token);
+
+    debugPrint('[VideoTab] Raw Response (approved=$approved): $res');
 
     final status = (res['status'] ?? '').toString();
     if (status != '200') return [];
@@ -114,7 +125,9 @@ class VideoTabNotifier extends Notifier<VideoTabState> {
 
   Future<void> loadVideosFromApi() async {
     state = state.copyWith(isLoading: true);
-    await _loadVideosFromPrefs(); // Load cached items first!
+    if (state.pendingVideos.isEmpty && state.approvedVideos.isEmpty) {
+      await _loadVideosFromPrefs(); // Load cached items first!
+    }
     try {
       final token = await AuthService.getToken();
       if (token == null || token.isEmpty) {
@@ -200,10 +213,12 @@ class VideoTabNotifier extends Notifier<VideoTabState> {
     final token = await AuthService.getToken();
     if (token != null && token.isNotEmpty) {
       try {
-        debugPrint('[VideoTab] uploading video: ${picked.path}');
+        final profileType = ref.read(profileProvider).profile?.profileType ?? 'single';
+        debugPrint('[VideoTab] uploading video: ${picked.path} for profile_type: $profileType');
         final uploadedPath = await _VideoApi.uploadVideo(
           token: token,
           filePath: picked.path,
+          profileType: profileType,
         );
         debugPrint('[VideoTab] upload success, full_path=$uploadedPath');
         // Refetch from server. The optimistic local item is preserved by
@@ -638,7 +653,7 @@ class _MyProfileVideoTabState extends ConsumerState<MyProfileVideoTab> {
               height: h,
               width: double.infinity,
               fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => placeholder(),
+              errorBuilder: (_, _, _) => placeholder(),
             );
           }
           return placeholder();
@@ -667,7 +682,7 @@ class _MyProfileVideoTabState extends ConsumerState<MyProfileVideoTab> {
       height: h,
       width: double.infinity,
       fit: BoxFit.cover,
-      errorBuilder: (_, __, ___) => placeholder(),
+      errorBuilder: (_, _, _) => placeholder(),
     );
   }
 
@@ -682,6 +697,33 @@ class _MyProfileVideoTabState extends ConsumerState<MyProfileVideoTab> {
       );
       if (picked == null) return;
 
+      // 1. Format validation
+      final ext = picked.path.split('.').last.toLowerCase();
+      final allowedExtensions = ['mp4', 'mov', 'avi', '3gp', 'mkv'];
+      if (!allowedExtensions.contains(ext)) {
+        if (!mounted) return;
+        CustomSnackbar.show(
+          'Validation Error',
+          'Invalid video format. Supported formats: MP4, MOV, AVI, MKV, 3GP.',
+          isError: true,
+        );
+        return;
+      }
+
+      // 2. Size validation (max 15 MB)
+      final file = File(picked.path);
+      final sizeInBytes = await file.length();
+      final sizeInMb = sizeInBytes / (1024 * 1024);
+      if (sizeInMb > 15) {
+        if (!mounted) return;
+        CustomSnackbar.show(
+          'Validation Error',
+          'Video size exceeds 15 MB limit. Selected file size: ${sizeInMb.toStringAsFixed(1)} MB.',
+          isError: true,
+        );
+        return;
+      }
+
       await ref.read(videoTabProvider.notifier).addVideo(picked);
 
       if (!mounted) return;
@@ -690,11 +732,11 @@ class _MyProfileVideoTabState extends ConsumerState<MyProfileVideoTab> {
         'Video added to pending approval',
         isError: false,
       );
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       CustomSnackbar.show(
         'Error',
-        'Unable to upload video. Please check your connection and try again.',
+        'Unable to upload video: ${e.toString()}',
         isError: true,
       );
     }

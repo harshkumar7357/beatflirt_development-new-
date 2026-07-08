@@ -728,7 +728,7 @@ class _NotesPageState extends State<NotesPage> {
               Positioned.fill(
                 child: IgnorePointer(
                   child: Container(
-                    color: Colors.black.withOpacity(0.04),
+                    color: Colors.black.withValues(alpha: 0.04),
                     alignment: Alignment.topCenter,
                     padding: const EdgeInsets.only(top: 8),
                     child: const LinearProgressIndicator(minHeight: 3, color: _maroon),
@@ -934,7 +934,7 @@ class _NotesPageState extends State<NotesPage> {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      decoration: BoxDecoration(color: Colors.black.withOpacity(0.14), borderRadius: BorderRadius.circular(8)),
+      decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(8)),
       child: Column(
         children: [
           if (user.notesDate.isNotEmpty)
@@ -1345,7 +1345,7 @@ class _NetworkVideoPlayerState extends State<_NetworkVideoPlayer> {
                   Container(
                     width: 74,
                     height: 74,
-                    decoration: BoxDecoration(color: Colors.black.withOpacity(0.45), shape: BoxShape.circle),
+                    decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.45), shape: BoxShape.circle),
                     child: const Icon(Icons.play_arrow, color: Colors.white, size: 52),
                   ),
               ],

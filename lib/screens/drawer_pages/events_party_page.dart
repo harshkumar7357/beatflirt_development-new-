@@ -11,9 +11,8 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:beatflirt/single_user_profile_screen.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 
-import '../../model/event_model.dart';
-import '../../model/event_filter_model.dart';
-import '../../providers/event_provider.dart';
+// import 'event_detail_page.dart';
+// import 'event_filter_widget.dart';
 
 // ═════════════════════════════════════════════════════════════════════════════
 // SECTION 1 — TOKEN
@@ -27,6 +26,275 @@ class _Token {
   }
 }
 
+// ═════════════════════════════════════════════════════════════════════════════
+// SECTION 2 — MODEL
+// ═════════════════════════════════════════════════════════════════════════════
+
+class EventListItem {
+  final String id;
+  final String eventName;
+  final String eventFromDate;
+  final String eventToDate;
+  final String eventFromTime;
+  final String eventToTime;
+  final String eventType;
+  final String eventImage;
+  final String eventPrice;
+  final String formattedAddress;
+  final String cityName;
+  final String eventEmail;
+  final String status;
+  final bool isBooked;
+  final bool isPartial;
+
+  const EventListItem({
+    required this.id,
+    required this.eventName,
+    required this.eventFromDate,
+    required this.eventToDate,
+    required this.eventFromTime,
+    required this.eventToTime,
+    required this.eventType,
+    required this.eventImage,
+    required this.eventPrice,
+    required this.formattedAddress,
+    required this.cityName,
+    required this.eventEmail,
+    required this.status,
+    required this.isBooked,
+    required this.isPartial,
+  });
+
+  factory EventListItem.fromJson(Map<String, dynamic> j) {
+    final bookingStatus = j['booking_status'];
+    bool booked = false;
+    bool partial = false;
+
+    if (bookingStatus is Map) {
+      booked = bookingStatus['is_booking']?.toString() == '1';
+      // API returns payment_type: "Partial Payment" or "Full Payment"
+      // Show "Pay Now" only when booked AND payment type is partial
+      final paymentType = bookingStatus['payment_type']?.toString() ?? '';
+      partial = booked && paymentType == 'Partial Payment';
+    } else if (bookingStatus is List && bookingStatus.isNotEmpty) {
+      for (final item in bookingStatus) {
+        if (item is Map) {
+          final isB = item['is_booking']?.toString() == '1';
+          if (isB) {
+            booked = true;
+            final paymentType = item['payment_type']?.toString() ?? '';
+            if (paymentType == 'Partial Payment') {
+              partial = true;
+            }
+          }
+        }
+      }
+    }
+
+    // Fallback: check top-level fields if booking_status didn't resolve
+    if (!booked) {
+      final directBooking = j['is_booking']?.toString();
+      final directBooked = j['is_booked']?.toString();
+      if (directBooking == '1' ||
+          directBooked == '1' ||
+          directBooked == 'true') {
+        booked = true;
+      }
+    }
+    if (!booked && bookingStatus != null) {
+      final bsStr = bookingStatus.toString().toLowerCase();
+      if (bsStr == '1' || bsStr == 'true' || bsStr == 'booked') {
+        booked = true;
+      }
+    }
+
+    return EventListItem(
+      id: j['id']?.toString() ?? '',
+      eventName: j['event_name']?.toString() ?? '',
+      eventFromDate: j['event_from_date']?.toString() ?? '',
+      eventToDate: j['event_to_date']?.toString() ?? '',
+      eventFromTime: j['event_from_time']?.toString() ?? '',
+      eventToTime: j['event_to_time']?.toString() ?? '',
+      eventType: j['event_type']?.toString() ?? 'public',
+      eventImage: j['event_image']?.toString() ?? '',
+      eventPrice: j['event_price']?.toString() ?? '0',
+      formattedAddress: j['formatted_address']?.toString() ?? '',
+      cityName: j['city_name']?.toString() ?? '',
+      eventEmail: j['event_email']?.toString() ?? '',
+      status: j['status']?.toString() ?? '1',
+      isBooked: booked,
+      isPartial: partial,
+    );
+  }
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
+// SECTION 3 — FILTER STATE (PERSISTED — never auto-disposed)
+// ═════════════════════════════════════════════════════════════════════════════
+
+class EventFilterState {
+  final String keyword; // maps to API 'keyword' field (event name search)
+  final String location; // also maps to API 'keyword' (combined with name)
+  final String eventType; // 'public' or 'private'
+
+  const EventFilterState({
+    this.keyword = '',
+    this.location = '',
+    this.eventType = 'public',
+  });
+
+  EventFilterState copyWith({
+    String? keyword,
+    String? location,
+    String? eventType,
+  }) => EventFilterState(
+    keyword: keyword ?? this.keyword,
+    location: location ?? this.location,
+    eventType: eventType ?? this.eventType,
+  );
+
+  bool get hasActiveFilter =>
+      keyword.trim().isNotEmpty || location.trim().isNotEmpty;
+
+  /// The combined keyword sent to the API.
+  /// API payload field: "keyword"
+  /// If both filled → combine them so API searches both
+  String get apiKeyword {
+    final k = keyword.trim();
+    final l = location.trim();
+    if (k.isNotEmpty && l.isNotEmpty) return '$k $l';
+    if (k.isNotEmpty) return k;
+    if (l.isNotEmpty) return l;
+    return '';
+  }
+}
+
+class EventFilterNotifier extends StateNotifier<EventFilterState> {
+  EventFilterNotifier() : super(const EventFilterState());
+
+  /// Called when user taps OK in the filter dialog.
+  /// Saves keyword + location — they persist across dialog open/close.
+  void apply(EventFilterResult result) {
+    state = state.copyWith(keyword: result.keyword, location: result.location);
+    debugPrint(
+      '[Filter] ✅ Applied → '
+      'keyword="${result.keyword}" '
+      'location="${result.location}" '
+      'apiKeyword="${state.apiKeyword}"',
+    );
+  }
+
+  void setEventType(String type) => state = state.copyWith(eventType: type);
+
+  void clear() => state = EventFilterState(eventType: state.eventType);
+}
+
+// ✅ NO autoDispose — filter state lives as long as ProviderScope is alive
+final eventFilterProvider =
+    StateNotifierProvider<EventFilterNotifier, EventFilterState>(
+      (ref) => EventFilterNotifier(),
+    );
+
+// Tracks event IDs that have completed all partial payments in the current session
+final fullyPaidEventsProvider = StateProvider<Set<String>>((ref) => {});
+
+// ═════════════════════════════════════════════════════════════════════════════
+// SECTION 4 — EVENTS API PROVIDER
+// ═════════════════════════════════════════════════════════════════════════════
+
+const _eventsApiUrl =
+    'https://app.beatflirtevent.com/App/events/get_all_events';
+
+/// Exact API payload (matches what you showed):
+/// {
+///   "event_type": "public",
+///   "seach_date": "",        ← backend typo, keep it
+///   "keyword": "u",
+///   "lat": "0",
+///   "lng": "0"
+/// }
+///
+/// Re-fetches automatically whenever eventFilterProvider changes.
+/// autoDispose so the list is always fresh on navigations.
+final eventsListProvider = FutureProvider.autoDispose<List<EventListItem>>((
+  ref,
+) async {
+  // ✅ Watch filter — any change triggers re-fetch
+  final filter = ref.watch(eventFilterProvider);
+  final token = await _Token.get();
+
+  // Build exact payload matching the API spec
+  final payload = {
+    'event_type': filter.eventType, // "public" or "private"
+    'seach_date': '', // always empty (filter by date not used)
+    'keyword': filter.apiKeyword, // combined name+location search
+    'lat': '0',
+    'lng': '0',
+  };
+
+  debugPrint('[EventsAPI] 🔵 POST $_eventsApiUrl');
+  debugPrint('[EventsAPI] Payload → $payload');
+
+  final headers = {
+    'Content-Type': 'application/json',
+    'Accept': 'application/json',
+    'Authorization': 'Bearer $token',
+    'access-token': token,
+  };
+
+  // Attempt 1 — JSON body
+  http.Response response = await http.post(
+    Uri.parse(_eventsApiUrl),
+    headers: headers,
+    body: jsonEncode(payload),
+  );
+
+  debugPrint(
+    '[EventsAPI] ← ${response.statusCode} | '
+    '${response.body.length > 200 ? response.body.substring(0, 200) : response.body}',
+  );
+
+  Map<String, dynamic> body = jsonDecode(response.body) as Map<String, dynamic>;
+
+  // Attempt 2 — form-encoded fallback if server rejects JSON
+  if (body['status']?.toString() != '200') {
+    final errMsg = (body['message'] ?? '').toString().toLowerCase();
+    if (errMsg.contains('token') ||
+        errMsg.contains('provide') ||
+        errMsg.contains('required')) {
+      debugPrint('[EventsAPI] 🟡 Retrying as form-encoded...');
+      response = await http.post(
+        Uri.parse(_eventsApiUrl),
+        headers: {
+          'Accept': 'application/json',
+          'Content-Type': 'application/x-www-form-urlencoded',
+          'Authorization': 'Bearer $token',
+          'access-token': token,
+        },
+        body: payload,
+      );
+      debugPrint(
+        '[EventsAPI] form ← ${response.statusCode} | '
+        '${response.body.length > 200 ? response.body.substring(0, 200) : response.body}',
+      );
+      body = jsonDecode(response.body) as Map<String, dynamic>;
+    }
+  }
+
+  if (body['status']?.toString() == '200') {
+    final data = body['data'];
+    if (data is List) {
+      final items = data
+          .map((e) => EventListItem.fromJson(e as Map<String, dynamic>))
+          .toList();
+      debugPrint('[EventsAPI] ✅ ${items.length} events loaded');
+      return items;
+    }
+  }
+
+  debugPrint('[EventsAPI] ℹ️ No events returned');
+  return [];
+});
 
 // ═════════════════════════════════════════════════════════════════════════════
 // SECTION 5 — SCREEN
@@ -285,7 +553,7 @@ class _ActiveFilterBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     width: double.infinity,
-    color: const Color(0xFF8B0045).withOpacity(0.06),
+    color: const Color(0xFF8B0045).withValues(alpha: 0.06),
     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
     child: Row(
       children: [
@@ -331,7 +599,7 @@ class _Chip extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
     decoration: BoxDecoration(
-      color: const Color(0xFF8B0045).withOpacity(0.12),
+      color: const Color(0xFF8B0045).withValues(alpha: 0.12),
       borderRadius: BorderRadius.circular(12),
     ),
     child: Text(
@@ -392,7 +660,7 @@ class _EventCard extends ConsumerWidget {
         borderRadius: BorderRadius.circular(12),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.07),
+            color: Colors.black.withValues(alpha: 0.07),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -461,8 +729,8 @@ class _EventCard extends ConsumerWidget {
                       ),
                       decoration: BoxDecoration(
                         color: event.eventType == 'public'
-                            ? const Color(0xFF8B0045).withOpacity(0.1)
-                            : const Color(0xFF1A0A2E).withOpacity(0.1),
+                            ? const Color(0xFF8B0045).withValues(alpha: 0.1)
+                            : const Color(0xFF1A0A2E).withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Text(
@@ -808,7 +1076,22 @@ class _EmptyView extends StatelessWidget {
   );
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+// FILTER RESULT MODEL
+// ─────────────────────────────────────────────────────────────────────────────
 
+class EventFilterResult {
+  final String keyword;
+  final String location;
+
+  const EventFilterResult({required this.keyword, required this.location});
+
+  bool get isEmpty => keyword.trim().isEmpty && location.trim().isEmpty;
+
+  @override
+  String toString() =>
+      'EventFilterResult(keyword: "$keyword", location: "$location")';
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // DIALOG ENTRY POINT
@@ -825,7 +1108,7 @@ class EventFilterDialog {
   }) {
     return showDialog<EventFilterResult>(
       context: context,
-      barrierColor: Colors.black.withOpacity(0.55),
+      barrierColor: Colors.black.withValues(alpha: 0.55),
       builder: (_) => _EventFilterDialogBody(
         initialKeyword: initialKeyword,
         initialLocation: initialLocation,
@@ -1001,7 +1284,7 @@ class _FilterField extends StatelessWidget {
         prefixIcon: Icon(icon, size: 18, color: Colors.black38),
         suffixIcon: ListenableBuilder(
           listenable: controller,
-          builder: (_, __) => controller.text.isNotEmpty
+          builder: (_, _) => controller.text.isNotEmpty
               ? GestureDetector(
                   onTap: () {
                     controller.clear();
@@ -1320,7 +1603,7 @@ class _EventBookedUserListScreenState extends State<EventBookedUserListScreen> {
                               borderRadius: BorderRadius.circular(16),
                               boxShadow: [
                                 BoxShadow(
-                                  color: Colors.black.withOpacity(0.04),
+                                  color: Colors.black.withValues(alpha: 0.04),
                                   blurRadius: 8,
                                   offset: const Offset(0, 4),
                                 ),
@@ -1342,7 +1625,7 @@ class _EventBookedUserListScreenState extends State<EventBookedUserListScreen> {
                                     ),
                                     boxShadow: [
                                       BoxShadow(
-                                        color: Colors.black.withOpacity(0.05),
+                                        color: Colors.black.withValues(alpha: 0.05),
                                         blurRadius: 4,
                                         offset: const Offset(0, 2),
                                       ),
@@ -2598,7 +2881,7 @@ class _PartialPaymentFormDialogState extends State<PartialPaymentFormDialog> {
                                 children: [
                                   _buildLabel('Expiration Month *'),
                                   DropdownButtonFormField<String>(
-                                    value: _selectedMonth,
+                                    initialValue: _selectedMonth,
                                     isExpanded: true,
                                     style: const TextStyle(
                                       color: Colors.black87,
@@ -2634,7 +2917,7 @@ class _PartialPaymentFormDialogState extends State<PartialPaymentFormDialog> {
                                 children: [
                                   _buildLabel('Expiry Year(YYYY) *'),
                                   DropdownButtonFormField<String>(
-                                    value: _selectedYear,
+                                    initialValue: _selectedYear,
                                     isExpanded: true,
                                     style: const TextStyle(
                                       color: Colors.black87,
@@ -2805,7 +3088,7 @@ class _PartialPaymentFormDialogState extends State<PartialPaymentFormDialog> {
                                 children: [
                                   _buildLabel('Country *'),
                                   DropdownButtonFormField<String>(
-                                    value: _selectedCountryId,
+                                    initialValue: _selectedCountryId,
                                     isExpanded: true,
                                     style: const TextStyle(
                                       color: Colors.black87,
@@ -2843,7 +3126,7 @@ class _PartialPaymentFormDialogState extends State<PartialPaymentFormDialog> {
                                 children: [
                                   _buildLabel('State *'),
                                   DropdownButtonFormField<String>(
-                                    value: _selectedStateName,
+                                    initialValue: _selectedStateName,
                                     isExpanded: true,
                                     style: const TextStyle(
                                       color: Colors.black87,

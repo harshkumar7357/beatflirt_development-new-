@@ -452,7 +452,7 @@ class _BeatSingleUserProfileScreenState extends State<BeatSingleUserProfileScree
               Positioned.fill(
                 child: IgnorePointer(
                   child: Container(
-                    color: Colors.black.withOpacity(0.04),
+                    color: Colors.black.withValues(alpha: 0.04),
                     alignment: Alignment.topCenter,
                     child: const LinearProgressIndicator(minHeight: 3, color: _maroon),
                   ),
@@ -798,7 +798,7 @@ class _BeatSingleUserProfileScreenState extends State<BeatSingleUserProfileScree
           border: Border.all(color: const Color(0xFFE6DFF0)),
           boxShadow: [
             BoxShadow(
-              color: Colors.purple.withOpacity(0.04),
+              color: Colors.purple.withValues(alpha: 0.04),
               blurRadius: 8,
               offset: const Offset(0, 3),
             ),
@@ -859,7 +859,7 @@ class _BeatSingleUserProfileScreenState extends State<BeatSingleUserProfileScree
         border: Border.all(color: const Color(0xFFE6DFF0)),
         boxShadow: [
           BoxShadow(
-            color: Colors.purple.withOpacity(0.04),
+            color: Colors.purple.withValues(alpha: 0.04),
             blurRadius: 8,
             offset: const Offset(0, 3),
           ),
@@ -930,7 +930,7 @@ class _BeatSingleUserProfileScreenState extends State<BeatSingleUserProfileScree
           border: Border.all(color: const Color(0xFFE6DFF0)),
           boxShadow: [
             BoxShadow(
-              color: Colors.purple.withOpacity(0.04),
+              color: Colors.purple.withValues(alpha: 0.04),
               blurRadius: 8,
               offset: const Offset(0, 3),
             ),
@@ -971,7 +971,7 @@ class _BeatSingleUserProfileScreenState extends State<BeatSingleUserProfileScree
         border: Border.all(color: const Color(0xFFE6DFF0)),
         boxShadow: [
           BoxShadow(
-            color: Colors.purple.withOpacity(0.04),
+            color: Colors.purple.withValues(alpha: 0.04),
             blurRadius: 8,
             offset: const Offset(0, 3),
           ),
@@ -1385,7 +1385,7 @@ class _NetworkVideoPlayerState extends State<_NetworkVideoPlayer> {
                   Container(
                     width: 74,
                     height: 74,
-                    decoration: BoxDecoration(color: Colors.black.withOpacity(0.45), shape: BoxShape.circle),
+                    decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.45), shape: BoxShape.circle),
                     child: const Icon(Icons.play_arrow, color: Colors.white, size: 52),
                   ),
               ],

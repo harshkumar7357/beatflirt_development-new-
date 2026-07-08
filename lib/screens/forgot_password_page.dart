@@ -144,7 +144,7 @@ class ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
             child: Image.asset(
               backgroundImage,
               fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) {
+              errorBuilder: (_, _, _) {
                 return Container(
                   decoration: const BoxDecoration(
                     gradient: LinearGradient(
@@ -268,7 +268,7 @@ class ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
                     logoImage,
                     width: 125,
                     fit: BoxFit.contain,
-                    errorBuilder: (_, __, ___) {
+                    errorBuilder: (_, _, _) {
                       return const Text(
                         "Beat Flirt",
                         style: TextStyle(
@@ -420,7 +420,7 @@ class ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
       child: Image.asset(
         partyImage,
         fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) {
+        errorBuilder: (_, _, _) {
           return Container(
             decoration: const BoxDecoration(
               gradient: LinearGradient(

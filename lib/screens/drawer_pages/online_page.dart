@@ -619,7 +619,7 @@ class _OnlinePageState extends State<OnlinePage> {
 
             Widget distanceDropdown() {
               return DropdownButtonFormField<String>(
-                value: draft.distance,
+                initialValue: draft.distance,
                 dropdownColor: Colors.white,
                 decoration: InputDecoration(
                   filled: true,
@@ -801,7 +801,7 @@ class _OnlinePageState extends State<OnlinePage> {
               Positioned.fill(
                 child: IgnorePointer(
                   child: Container(
-                    color: Colors.black.withOpacity(0.04),
+                    color: Colors.black.withValues(alpha: 0.04),
                     alignment: Alignment.topCenter,
                     padding: const EdgeInsets.only(top: 8),
                     child: const LinearProgressIndicator(minHeight: 3, color: _maroon),
@@ -987,7 +987,7 @@ class _OnlinePageState extends State<OnlinePage> {
             right:8,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-              // decoration: BoxDecoration(color: Colors.black.withOpacity(0.45), borderRadius: BorderRadius.circular(16)),
+              // decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.45), borderRadius: BorderRadius.circular(16)),
               decoration: BoxDecoration(color: Colors.pinkAccent.withValues(alpha: 0.45), borderRadius: BorderRadius.circular(16)),
 
               child: Row(
@@ -1450,7 +1450,7 @@ class _NetworkVideoPlayerState extends State<_NetworkVideoPlayer> {
                   Container(
                     width: 74,
                     height: 74,
-                    decoration: BoxDecoration(color: Colors.black.withOpacity(0.45), shape: BoxShape.circle),
+                    decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.45), shape: BoxShape.circle),
                     child: const Icon(Icons.play_arrow, color: Colors.white, size: 52),
                   ),
               ],

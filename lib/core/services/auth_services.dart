@@ -1,4 +1,3 @@
-
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/material.dart';
@@ -6,10 +5,10 @@ import 'package:flutter/material.dart';
 import '../../Api_services/api_service.dart';
 
 class AuthService {
-  static const String _loginKey     = "is_logged_in";
-  static const String _tokenKey     = "auth_token";
+  static const String _loginKey = "is_logged_in";
+  static const String _tokenKey = "auth_token";
   static const String _userEmailKey = "user_email";
-  static const String _userIdKey    = "user_id";
+  static const String _userIdKey = "user_id";
 
   // ✅ Called by LoginNotifier after successful login
   static Future<void> login({
@@ -52,7 +51,7 @@ class AuthService {
   static Future<bool> isLoggedIn() async {
     final prefs = await SharedPreferences.getInstance();
     final loggedIn = prefs.getBool(_loginKey) ?? false;
-    final token    = prefs.getString(_tokenKey) ?? "";
+    final token = prefs.getString(_tokenKey) ?? "";
     return loggedIn && token.isNotEmpty;
   }
 
@@ -68,7 +67,6 @@ class AuthService {
     await prefs.setString(_tokenKey, token);
     await prefs.setBool(_loginKey, true);
   }
-  
 
   // ✅ Get saved email (for profile page, etc.)
   static Future<String?> getSavedEmail() async {
@@ -92,7 +90,11 @@ class AuthService {
     const url = 'https://app.beatflirtevent.com/App/user/signle_user_profile';
     final base = {'Accept': 'application/json'};
 
-    Future<void> tryIt(String label, Uri uri, Map<String, String> headers) async {
+    Future<void> tryIt(
+      String label,
+      Uri uri,
+      Map<String, String> headers,
+    ) async {
       try {
         final r = await http.get(uri, headers: headers);
         final preview = r.body.length > 200 ? r.body.substring(0, 200) : r.body;
@@ -120,14 +122,22 @@ class AuthService {
 
     // POST form variants (some PHP backends route everything through POST)
     try {
-      final r = await http.post(Uri.parse(url), headers: base, body: {'token': token});
+      final r = await http.post(
+        Uri.parse(url),
+        headers: base,
+        body: {'token': token},
+      );
       final preview = r.body.length > 200 ? r.body.substring(0, 200) : r.body;
       debugPrint('[PROBE/POST-form-token] ${r.statusCode} $preview');
     } catch (e) {
       debugPrint('[PROBE/POST-form-token] ERR $e');
     }
     try {
-      final r = await http.post(Uri.parse(url), headers: base, body: {'Authtoken': token});
+      final r = await http.post(
+        Uri.parse(url),
+        headers: base,
+        body: {'Authtoken': token},
+      );
       final preview = r.body.length > 200 ? r.body.substring(0, 200) : r.body;
       debugPrint('[PROBE/POST-form-Authtoken] ${r.statusCode} $preview');
     } catch (e) {

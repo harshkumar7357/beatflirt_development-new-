@@ -1,11 +1,13 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:beatflirt/Api_services/api_service.dart';
+import 'package:beatflirt/providers/profile_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:video_player/video_player.dart';
 
 // Native Imports from BeatFlirt project structure
 import 'package:beatflirt/core/services/token_services.dart';
@@ -46,11 +48,15 @@ class AlbumImageModel {
   final String id;
   final String albumId;
   final String image;
+  final String video;
+  final bool isVideo;
 
   AlbumImageModel({
     required this.id,
     required this.albumId,
     required this.image,
+    required this.video,
+    required this.isVideo,
   });
 
   factory AlbumImageModel.fromJson(Map<String, dynamic> json) {
@@ -58,6 +64,8 @@ class AlbumImageModel {
       id: json['id']?.toString() ?? '',
       albumId: json['album_id']?.toString() ?? '',
       image: json['image']?.toString() ?? '',
+      video: json['video']?.toString() ?? '',
+      isVideo: json['video_status']?.toString() == '1',
     );
   }
 }
@@ -322,12 +330,10 @@ class AlbumService {
   }
 
   // Popup Action 1: Upload image base64 (POST - JSON payload)
-  Future<String?> uploadImageMultiple(String base64Image) async {
+  Future<List<String>> uploadImageMultiple(List<String> base64Images) async {
     final url = '$baseUrl/upload/imageuploadMultiple';
     final payload = {
-      'image': [
-        {'image': base64Image},
-      ],
+      'image': base64Images.map((b) => {'image': b}).toList(),
     };
     debugPrint(
       '➡️ [AlbumService JSON POST] URL: $url | Payload snippet: ${jsonEncode(payload).substring(0, 100)}...',
@@ -344,16 +350,18 @@ class AlbumService {
       );
       if (response.statusCode == 200) {
         final decoded = jsonDecode(response.body);
-        if (decoded['status'] == '200' &&
-            decoded['data'] is List &&
-            decoded['data'].isNotEmpty) {
-          return decoded['data'][0]['image_name']?.toString();
+        if ((decoded['status'] == '200' || decoded['status']?.toString() == '200') &&
+            decoded['data'] is List) {
+          return (decoded['data'] as List)
+              .map((e) => e['image_name']?.toString() ?? '')
+              .where((name) => name.isNotEmpty)
+              .toList();
         }
       }
     } catch (e) {
       debugPrint('❌ [AlbumService JSON POST] Exception: $e');
     }
-    return null;
+    return [];
   }
 
   // Popup Action 2: Link image to album (POST - JSON payload)
@@ -415,10 +423,12 @@ class AlbumService {
     try {
       final request = http.MultipartRequest('POST', Uri.parse(url));
       final headers = await _getHeaders();
+      headers.removeWhere((k, v) => k.toLowerCase() == 'content-type');
       headers.forEach((key, val) => request.headers[key] = val);
       request.files.add(
         await http.MultipartFile.fromPath('video', videoFile.path),
       );
+      debugPrint('➡️ [AlbumService Multipart Request Actual Headers]: ${request.headers}');
       final streamedResponse = await request.send();
       final response = await http.Response.fromStream(streamedResponse);
       debugPrint(
@@ -426,14 +436,44 @@ class AlbumService {
       );
       if (response.statusCode == 200) {
         final decoded = jsonDecode(response.body);
-        if (decoded['status'] == '200' && decoded['data'] != null) {
-          return decoded['data']['file_name']?.toString();
+        if (decoded['status'] == '200' || decoded['status']?.toString() == '200') {
+          final data = decoded['data'];
+          if (data is String) {
+            return data;
+          } else if (data is Map) {
+            return data['file_name']?.toString() ?? data['image_name']?.toString();
+          }
         }
       }
     } catch (e) {
       debugPrint('❌ [AlbumService MULTIPART POST] Exception: $e');
     }
     return null;
+  }
+
+  // Popup Action 4.5: Link video to album (POST - JSON payload)
+  Future<bool> linkVideoToAlbum(String videoName, String albumId) async {
+    final url = '$baseUrl/user/upload_profile_album_video';
+    final payload = {'video': videoName, 'album_id': albumId};
+    debugPrint('➡️ [AlbumService POST] URL: $url | Payload: $payload');
+    try {
+      final headers = await _getHeaders();
+      final response = await http.post(
+        Uri.parse(url),
+        headers: headers,
+        body: jsonEncode(payload),
+      );
+      debugPrint(
+        '⬅️ [AlbumService POST] Response (${response.statusCode}): ${response.body}',
+      );
+      if (response.statusCode == 200) {
+        final decoded = jsonDecode(response.body);
+        return decoded['status'] == '200' || decoded['status']?.toString() == '200';
+      }
+    } catch (e) {
+      debugPrint('❌ [AlbumService POST] Exception: $e');
+    }
+    return false;
   }
 
   // Popup Action 5: Update profile album (POST - JSON payload)
@@ -951,20 +991,7 @@ class MyProfileAlbumTab extends ConsumerWidget {
                 ),
                 itemCount: images.length,
                 itemBuilder: (context, index) {
-                  return ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: CachedNetworkImage(
-  imageUrl: images[index].image,
-  fit: BoxFit.cover,
-                      errorWidget: (_, url, __) => Container(
-                        color: Colors.grey[800],
-                        child: const Icon(
-                          Icons.image_not_supported,
-                          color: Colors.white38,
-                        ),
-                      ),
-),
-                  );
+                  return _buildGridItem(context, images[index]);
                 },
               );
             },
@@ -1117,7 +1144,7 @@ class MyProfileAlbumTab extends ConsumerWidget {
           borderRadius: BorderRadius.circular(12),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.15),
+              color: Colors.black.withValues(alpha: 0.15),
               blurRadius: 8,
               offset: const Offset(0, 4),
             ),
@@ -1179,7 +1206,7 @@ class MyProfileAlbumTab extends ConsumerWidget {
                     Icon(
                       Icons.lock_outline,
                       size: 64,
-                      color: Colors.white.withOpacity(0.4),
+                      color: Colors.white.withValues(alpha: 0.4),
                     ),
                     if (item.status != '1') ...[
                       const SizedBox(height: 8),
@@ -1189,7 +1216,7 @@ class MyProfileAlbumTab extends ConsumerWidget {
                           vertical: 3,
                         ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFF2D87).withOpacity(0.2),
+                          color: const Color(0xFFFF2D87).withValues(alpha: 0.2),
                           borderRadius: BorderRadius.circular(4),
                           border: Border.all(
                             color: const Color(0xFFFF2D87),
@@ -1313,48 +1340,85 @@ class MyProfileAlbumTab extends ConsumerWidget {
     final source = await _chooseMediaSource(context, isVideo: false);
     if (source == null) return;
 
-    final pickedFile = await ImagePicker().pickImage(
-      source: source,
-      imageQuality: 85,
-    );
-    if (pickedFile == null) return;
+    List<XFile> pickedFiles = [];
+    if (source == ImageSource.gallery) {
+      final List<XFile> files = await ImagePicker().pickMultiImage();
+      if (files.isEmpty) return;
+
+      // Validation Check: Max 5 images
+      if (files.length > 5) {
+        CustomSnackbar.show(
+          'Validation Error',
+          'Maximum 5 images accepted',
+          isError: true,
+        );
+        return;
+      }
+      pickedFiles = files;
+    } else {
+      final XFile? file = await ImagePicker().pickImage(
+        source: source,
+        imageQuality: 85,
+      );
+      if (file == null) return;
+      pickedFiles = [file];
+    }
 
     final navigator = Navigator.of(context);
     _showLoadingOverlay(context);
 
     try {
-      final bytes = await pickedFile.readAsBytes();
-      final base64Str = base64Encode(bytes);
-      final ext = pickedFile.path.split('.').last.toLowerCase();
-      final mimeType = ext == 'png' ? 'image/png' : 'image/jpeg';
-      final dataUri = 'data:$mimeType;base64,$base64Str';
-
       final service = ref.read(albumServiceProvider);
-      final imageName = await service.uploadImageMultiple(dataUri);
+      List<String> dataUris = [];
+      for (final file in pickedFiles) {
+        final bytes = await file.readAsBytes();
+        final base64Str = base64Encode(bytes);
+        final ext = file.path.split('.').last.toLowerCase();
+        final mimeType = ext == 'png' ? 'image/png' : 'image/jpeg';
+        dataUris.add('data:$mimeType;base64,$base64Str');
+      }
 
-      if (imageName != null) {
-        final success = await service.linkImageToAlbum(imageName, item.id);
-        navigator
-            .pop(); // Dismiss loader safely using captured navigator reference
+      final imageNames = await service.uploadImageMultiple(dataUris);
 
-        if (success) {
-          _showSnackBar(
-            context,
-            'Photo uploaded and linked to album successfully.',
+      if (imageNames.isNotEmpty) {
+        bool allLinked = true;
+        for (final name in imageNames) {
+          final success = await service.linkImageToAlbum(name, item.id);
+          if (!success) {
+            allLinked = false;
+          }
+        }
+        navigator.pop(); // Dismiss loader safely
+
+        if (allLinked) {
+          CustomSnackbar.show(
+            'Success',
+            'Photo(s) uploaded and linked to album successfully.',
+            isError: false,
           );
           ref.read(albumsProvider.notifier).fetchAlbums();
         } else {
-          _showSnackBar(context, 'Photo uploaded but link failed.');
+          CustomSnackbar.show(
+            'Error',
+            'Photo(s) uploaded but some links failed.',
+            isError: true,
+          );
         }
       } else {
-        navigator
-            .pop(); // Dismiss loader safely using captured navigator reference
-        _showSnackBar(context, 'Failed to upload photo.');
+        navigator.pop(); // Dismiss loader safely
+        CustomSnackbar.show(
+          'Error',
+          'Failed to upload photo(s).',
+          isError: true,
+        );
       }
     } catch (e) {
-      navigator
-          .pop(); // Dismiss loader safely using captured navigator reference
-      _showSnackBar(context, 'Error uploading photo: $e');
+      navigator.pop(); // Dismiss loader safely
+      CustomSnackbar.show(
+        'Error',
+        'Error uploading photo(s): $e',
+        isError: true,
+      );
     }
   }
 
@@ -1369,6 +1433,34 @@ class MyProfileAlbumTab extends ConsumerWidget {
     );
     if (pickedFile == null) return;
 
+    // 1. Format validation
+    final ext = pickedFile.path.split('.').last.toLowerCase();
+    final allowedExtensions = ['avi', 'wmv', 'mov', 'mp4'];
+    if (!allowedExtensions.contains(ext)) {
+      CustomSnackbar.show(
+        'Validation Error',
+        'Invalid video format. Supported formats: AVI, WMV, MOV, MP4.',
+        isError: true,
+      );
+      return;
+    }
+
+    // 2. Profile-type specific Size validation
+    final profileType = ref.read(profileProvider).profile?.profileType ?? 'single';
+    final maxMb = (profileType == 'couple') ? 2 : 10;
+
+    final file = File(pickedFile.path);
+    final sizeInBytes = await file.length();
+    final sizeInMb = sizeInBytes / (1024 * 1024);
+    if (sizeInMb > maxMb) {
+      CustomSnackbar.show(
+        'Validation Error',
+        'Video size exceeds $maxMb MB limit for $profileType profiles. Selected file size: ${sizeInMb.toStringAsFixed(1)} MB.',
+        isError: true,
+      );
+      return;
+    }
+
     final navigator = Navigator.of(context);
     _showLoadingOverlay(context);
 
@@ -1379,8 +1471,16 @@ class MyProfileAlbumTab extends ConsumerWidget {
           .pop(); // Dismiss loader safely using captured navigator reference
 
       if (fileName != null) {
-        _showSnackBar(context, 'Video uploaded successfully.');
-        ref.read(albumsProvider.notifier).fetchAlbums();
+        final linkSuccess = await service.linkVideoToAlbum(fileName, item.id);
+        if (linkSuccess) {
+          _showSnackBar(
+            context,
+            'Video uploaded and linked to album successfully.',
+          );
+          ref.read(albumsProvider.notifier).fetchAlbums();
+        } else {
+          _showSnackBar(context, 'Video uploaded but link failed.');
+        }
       } else {
         _showSnackBar(context, 'Failed to upload video.');
       }
@@ -1485,20 +1585,7 @@ class MyProfileAlbumTab extends ConsumerWidget {
                           ),
                       itemCount: images.length,
                       itemBuilder: (context, index) {
-                        return ClipRRect(
-                          borderRadius: BorderRadius.circular(8),
-                          child: CachedNetworkImage(
-  imageUrl: images[index].image,
-  fit: BoxFit.cover,
-                            errorWidget: (_, url, __) => Container(
-                              color: Colors.grey[800],
-                              child: const Icon(
-                                Icons.image_not_supported,
-                                color: Colors.white38,
-                              ),
-                            ),
-),
-                        );
+                        return _buildGridItem(context, images[index]);
                       },
                     ),
                   ),
@@ -1526,8 +1613,8 @@ class MyProfileAlbumTab extends ConsumerWidget {
       builder: (context) {
         return AlertDialog(
           title: const Text('Delete Album'),
-          content: Text(
-            'Are you sure you want to delete the album "${item.albumName}"?',
+          content: const Text(
+            'Are you sure Want to delete?',
           ),
           actions: [
             TextButton(
@@ -1794,10 +1881,19 @@ class MyProfileAlbumTab extends ConsumerWidget {
                                     final password = passwordController.text
                                         .trim();
 
-                                    if (name.isEmpty || password.isEmpty) {
-                                      _showSnackBar(
-                                        dialogContext,
-                                        'Please enter both name and password.',
+                                    if (name.isEmpty) {
+                                      CustomSnackbar.show(
+                                        'Validation Error',
+                                        'Enter album name',
+                                        isError: true,
+                                      );
+                                      return;
+                                    }
+                                    if (password.isEmpty) {
+                                      CustomSnackbar.show(
+                                        'Validation Error',
+                                        'Enter album password',
+                                        isError: true,
                                       );
                                       return;
                                     }
@@ -1879,11 +1975,174 @@ class MyProfileAlbumTab extends ConsumerWidget {
     );
   }
 
+  Widget _buildGridItem(BuildContext context, AlbumImageModel item) {
+    return GestureDetector(
+      onTap: () {
+        if (item.isVideo) {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) => _AlbumVideoPlayerPage(videoUrl: item.video),
+            ),
+          );
+        } else {
+          showDialog(
+            context: context,
+            builder: (context) => Dialog(
+              backgroundColor: Colors.transparent,
+              child: Stack(
+                alignment: Alignment.topRight,
+                children: [
+                  InteractiveViewer(
+                    child: CachedNetworkImage(
+                      imageUrl: item.image,
+                      fit: BoxFit.contain,
+                      errorWidget: (_, __, ___) => const Center(
+                        child: Icon(Icons.broken_image, color: Colors.white, size: 50),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    top: 10,
+                    right: 10,
+                    child: CircleAvatar(
+                      backgroundColor: Colors.black54,
+                      child: IconButton(
+                        icon: const Icon(Icons.close, color: Colors.white),
+                        onPressed: () => Navigator.pop(context),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
+      },
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(8),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            CachedNetworkImage(
+              imageUrl: item.image,
+              fit: BoxFit.cover,
+              errorWidget: (_, url, __) => Container(
+                color: Colors.grey[800],
+                child: const Icon(
+                  Icons.image_not_supported,
+                  color: Colors.white38,
+                ),
+              ),
+            ),
+            if (item.isVideo)
+              Container(
+                color: Colors.black26,
+                child: const Center(
+                  child: Icon(
+                    Icons.play_circle_fill,
+                    color: Colors.white,
+                    size: 36,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
   void _showSnackBar(BuildContext context, String message) {
     CustomSnackbar.show(
       'Notification',
       message,
       isError: message.toLowerCase().contains('failed') || message.toLowerCase().contains('error'),
+    );
+  }
+}
+
+class _AlbumVideoPlayerPage extends StatefulWidget {
+  final String videoUrl;
+  const _AlbumVideoPlayerPage({required this.videoUrl});
+
+  @override
+  State<_AlbumVideoPlayerPage> createState() => _AlbumVideoPlayerPageState();
+}
+
+class _AlbumVideoPlayerPageState extends State<_AlbumVideoPlayerPage> {
+  late VideoPlayerController _controller;
+  bool _isInitializing = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = VideoPlayerController.networkUrl(Uri.parse(widget.videoUrl))
+      ..initialize().then((_) {
+        if (mounted) {
+          setState(() {
+            _isInitializing = false;
+          });
+          _controller.play();
+        }
+      }).catchError((e) {
+        if (mounted) {
+          setState(() {
+            _isInitializing = false;
+            _error = e.toString();
+          });
+        }
+      });
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back, color: Colors.white),
+          onPressed: () => Navigator.pop(context),
+        ),
+      ),
+      body: Center(
+        child: _isInitializing
+            ? const CircularProgressIndicator(color: Color(0xFFFF2D87))
+            : _error != null
+                ? Text('Error playing video: $_error', style: const TextStyle(color: Colors.white))
+                : AspectRatio(
+                    aspectRatio: _controller.value.aspectRatio,
+                    child: Stack(
+                      alignment: Alignment.bottomCenter,
+                      children: [
+                        VideoPlayer(_controller),
+                        VideoProgressIndicator(_controller, allowScrubbing: true),
+                        GestureDetector(
+                          onTap: () {
+                            setState(() {
+                              _controller.value.isPlaying ? _controller.pause() : _controller.play();
+                            });
+                          },
+                          child: Center(
+                            child: AnimatedOpacity(
+                              opacity: _controller.value.isPlaying ? 0.0 : 1.0,
+                              duration: const Duration(milliseconds: 300),
+                              child: const Icon(Icons.play_circle_fill, color: Colors.white, size: 64),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+      ),
     );
   }
 }

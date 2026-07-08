@@ -214,6 +214,7 @@ class _FriendsPageState extends State<FriendsPage> {
         token: _accessToken,
         sign: _accessSign,
         senderId: user.id,
+        friendRequestId: user.raw['friend_request_id']?.toString(),
         status: status,
       );
       final message = (res['message'] ?? (_okStatus(res['status']) ? 'Success' : 'Request failed')).toString();
@@ -528,7 +529,7 @@ class _FriendsPageState extends State<FriendsPage> {
               Positioned.fill(
                 child: IgnorePointer(
                   child: Container(
-                    color: Colors.black.withOpacity(0.04),
+                    color: Colors.black.withValues(alpha: 0.04),
                     alignment: Alignment.topCenter,
                     padding: const EdgeInsets.only(top: 8),
                     child: const LinearProgressIndicator(minHeight: 3, color: _maroon),
@@ -1112,7 +1113,7 @@ class _NetworkVideoPlayerState extends State<_NetworkVideoPlayer> {
                   Container(
                     width: 74,
                     height: 74,
-                    decoration: BoxDecoration(color: Colors.black.withOpacity(0.45), shape: BoxShape.circle),
+                    decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.45), shape: BoxShape.circle),
                     child: const Icon(Icons.play_arrow, color: Colors.white, size: 52),
                   ),
               ],

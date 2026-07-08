@@ -29,16 +29,16 @@ class AppColors {
   static const Color border2 = Color(0xFFE0E0E0);
 
   // ─── Glass Effect Helpers ─────────────────────────────────────────
-  static Color glassWhite = Colors.white.withOpacity(0.08);
-  static Color glassBorder = Colors.white.withOpacity(0.12);
+  static Color glassWhite = Colors.white.withValues(alpha: 0.08);
+  static Color glassBorder = Colors.white.withValues(alpha: 0.12);
 
   // ─── Shadow Presets ───────────────────────────────────────────────
   static List<BoxShadow> accentGlow({double opacity = 0.35, double blur = 16}) => [
-        BoxShadow(color: accentPink.withOpacity(opacity), blurRadius: blur, offset: const Offset(0, 6)),
+        BoxShadow(color: accentPink.withValues(alpha: opacity), blurRadius: blur, offset: const Offset(0, 6)),
       ];
 
   static List<BoxShadow> elevatedShadow = [
-    BoxShadow(color: Colors.black.withOpacity(0.35), blurRadius: 24, offset: const Offset(0, 12)),
+    BoxShadow(color: Colors.black.withValues(alpha: 0.35), blurRadius: 24, offset: const Offset(0, 12)),
   ];
 
   // ─── Animation Durations ──────────────────────────────────────────

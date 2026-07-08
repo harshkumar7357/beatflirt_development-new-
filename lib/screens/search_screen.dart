@@ -126,7 +126,7 @@ class _SearchScreenState extends State<SearchScreen> {
   Future<void> _openFilterDialog() async {
     final result = await showDialog<FilterResult>(
       context: context,
-      barrierColor: Colors.black.withOpacity(0.4),
+      barrierColor: Colors.black.withValues(alpha: 0.4),
       builder: (context) => _FilterDialog(
         initialSortType: _sortType,
         initialProfileFilters: _profileFilters,
@@ -225,7 +225,7 @@ class _SearchScreenState extends State<SearchScreen> {
                       border: Border.all(color: Colors.grey.shade300),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withOpacity(0.05),
+                          color: Colors.black.withValues(alpha: 0.05),
                           blurRadius: 10,
                           offset: const Offset(0, 4),
                         ),
@@ -546,7 +546,7 @@ class _SearchScreenState extends State<SearchScreen> {
             borderRadius: BorderRadius.circular(20),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(0.04),
+                color: Colors.black.withValues(alpha: 0.04),
                 blurRadius: 16,
                 offset: const Offset(0, 8),
               ),

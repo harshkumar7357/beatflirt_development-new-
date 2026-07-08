@@ -416,7 +416,7 @@ class _MyProfileLocationTabState extends ConsumerState<MyProfileLocationTab> {
                     child: ListView.separated(
                       shrinkWrap: true,
                       itemCount: state.suggestions.length,
-                      separatorBuilder: (_, __) => const Divider(height: 1),
+                      separatorBuilder: (_, _) => const Divider(height: 1),
                       itemBuilder: (context, index) {
                         final item = state.suggestions[index];
                         return ListTile(

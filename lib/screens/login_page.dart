@@ -177,7 +177,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
               child: Image.asset(
                 _backgroundImage,
                 fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) {
+                errorBuilder: (_, _, _) {
                   return Container(
                     decoration: const BoxDecoration(
                       gradient: LinearGradient(
@@ -310,7 +310,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                     _logoImage,
                     width: 125,
                     fit: BoxFit.contain,
-                    errorBuilder: (_, __, ___) {
+                    errorBuilder: (_, _, _) {
                       return const Text(
                         "Beat Flirt",
                         style: TextStyle(
@@ -579,7 +579,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
       child: Image.asset(
         _partyImage,
         fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) {
+        errorBuilder: (_, _, _) {
           return Container(
             decoration: const BoxDecoration(
               gradient: LinearGradient(

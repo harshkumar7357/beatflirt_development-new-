@@ -1,6 +1,7 @@
 import '../../core/utils/custom_snackbar.dart';
 import 'dart:convert';
 
+import 'friends_page.dart';
 import 'package:beatflirt/single_user_profile_screen.dart';
 import 'package:beatflirt/Api_services/api_service.dart';
 import 'package:beatflirt/model/friend_model.dart';
@@ -191,11 +192,30 @@ class _FriendRequestsPageState extends State<FriendRequestsPage> {
       final res = await api.acceptFriendRequest(
         token: _accessToken,
         sign: _accessSign,
-        senderId: user.friendRequestId,
+        senderId: user.id,
+        friendRequestId: user.friendRequestId,
         status: status,
       );
-      final message = (res['message'] ?? (_okStatus(res['status']) ? 'Success' : 'Request failed')).toString();
+      final isOk = _okStatus(res['status']);
+      final message = (res['message'] ?? (isOk ? 'Success' : 'Request failed')).toString();
       _snack(message);
+      if (isOk && status == '1') {
+        if (!mounted) return;
+        await Future.delayed(const Duration(milliseconds: 800));
+        if (!mounted) return;
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (context) => FriendsPage(
+              accessToken: _accessToken,
+              accessSign: _accessSign,
+              loginUserId: _loginUserId,
+              membershipValue: _membershipValue,
+            ),
+          ),
+        );
+        return;
+      }
       await _loadRequests();
     } catch (e) {
       _snack(e.toString(), error: true);
@@ -300,7 +320,7 @@ class _FriendRequestsPageState extends State<FriendRequestsPage> {
               Positioned.fill(
                 child: IgnorePointer(
                   child: Container(
-                    color: Colors.black.withOpacity(0.04),
+                    color: Colors.black.withValues(alpha: 0.04),
                     alignment: Alignment.topCenter,
                     padding: const EdgeInsets.only(top: 8),
                     child: const LinearProgressIndicator(minHeight: 3, color: _maroon),

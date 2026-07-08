@@ -401,7 +401,7 @@ class BFNavBar extends StatelessWidget {
       // navbar instead of bleeding through the old fading gradient.
       decoration: BoxDecoration(
         color: kBg,
-        border: Border(bottom: BorderSide(color: kDivider.withOpacity(0.6))),
+        border: Border(bottom: BorderSide(color: kDivider.withValues(alpha: 0.6))),
         boxShadow: [
           BoxShadow(color: kBg, blurRadius: 8, offset: const Offset(0, 2)),
         ],
@@ -425,14 +425,29 @@ class BFNavBar extends StatelessWidget {
               ),
             ),
           ),
-          GradientButton(
-            label: 'Sign Up',
-            compact: true,
-            onTap: () => Navigator.push(
+          TextButton(
+            onPressed: () => Navigator.push(
               context,
               MaterialPageRoute(builder: (_) => const RegisterPage()),
             ),
+          child: const Text(
+              'Sign Up',
+              style: TextStyle(
+                color: kText,
+                fontSize: 14,
+                fontWeight: FontWeight.bold,
+                letterSpacing: 0.5,
+              ),
+            ),
           ),
+          // GradientButton(
+          //   label: 'Sign Up',
+          //   compact: true,
+          //   onTap: () => Navigator.push(
+          //     context,
+          //     MaterialPageRoute(builder: (_) => const RegisterPage()),
+          //   ),
+          // ),
           const SizedBox(width: 4),
         ],
       ),
@@ -479,10 +494,10 @@ class HeroSection extends StatelessWidget {
                   shadows: [
                     const Shadow(blurRadius: 8, color: Colors.pink),
                     const Shadow(blurRadius: 16, color: Colors.pink),
-                    Shadow(blurRadius: 24, color: Colors.pink.withOpacity(0.7)),
-                    Shadow(blurRadius: 32, color: Colors.pink.withOpacity(0.8)),
-                    Shadow(blurRadius: 40, color: Colors.pink.withOpacity(0.8)),
-                    Shadow(blurRadius: 48, color: Colors.pink.withOpacity(0.8)),
+                    Shadow(blurRadius: 24, color: Colors.pink.withValues(alpha: 0.7)),
+                    Shadow(blurRadius: 32, color: Colors.pink.withValues(alpha: 0.8)),
+                    Shadow(blurRadius: 40, color: Colors.pink.withValues(alpha: 0.8)),
+                    Shadow(blurRadius: 48, color: Colors.pink.withValues(alpha: 0.8)),
                   ],
                 ),
               ),
@@ -493,9 +508,9 @@ class HeroSection extends StatelessWidget {
                   vertical: 6,
                 ),
                 decoration: BoxDecoration(
-                  border: Border.all(color: kPink.withOpacity(0.5)),
+                  border: Border.all(color: kPink.withValues(alpha: 0.5)),
                   borderRadius: BorderRadius.circular(20),
-                  color: kPink.withOpacity(0.08),
+                  color: kPink.withValues(alpha: 0.08),
                 ),
                 child: const Text(
                   '🎉  The All-in-One Platform for Events, Nightlife & Dating',
@@ -585,7 +600,7 @@ class HeroSection extends StatelessWidget {
                   Text(
                     'Scroll to explore',
                     style: TextStyle(
-                      color: kSubText.withOpacity(0.5),
+                      color: kSubText.withValues(alpha: 0.5),
                       fontSize: 11,
                     ),
                   ),
@@ -655,9 +670,8 @@ class AboutUsSection extends StatelessWidget {
             borderRadius: BorderRadius.circular(20),
             child: Image.asset(
               'assets/home/about.png',
-              height: 220,
               width: double.infinity,
-              fit: BoxFit.cover,
+              fit: BoxFit.fitWidth,
               errorBuilder: (c, e, s) => const _ImageError(height: 220),
             ),
           ),
@@ -755,9 +769,8 @@ class HowBeatFlirtWorksSection extends StatelessWidget {
                     ),
                     child: Image.asset(
                       step['image'] as String,
-                      height: 160,
                       width: double.infinity,
-                      fit: BoxFit.cover,
+                      fit: BoxFit.fitWidth,
                       errorBuilder: (c, e, s) => const _ImageError(height: 160),
                     ),
                   ),
@@ -1080,7 +1093,7 @@ class PricingSection extends ConsumerWidget {
             decoration: BoxDecoration(
               color: kCard,
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: kPink.withOpacity(0.3)),
+              border: Border.all(color: kPink.withValues(alpha: 0.3)),
             ),
             child: Row(
               children: [
@@ -1233,7 +1246,7 @@ class PlanCard extends StatelessWidget {
           width: plan.popular ? 2 : 1,
         ),
         boxShadow: plan.popular
-            ? [BoxShadow(color: kPink.withOpacity(0.15), blurRadius: 20)]
+            ? [BoxShadow(color: kPink.withValues(alpha: 0.15), blurRadius: 20)]
             : null,
       ),
       child: Column(
@@ -1409,7 +1422,7 @@ class TestimonialCard extends StatelessWidget {
           Row(
             children: [
               CircleAvatar(
-                backgroundColor: (data['color'] as Color).withOpacity(0.2),
+                backgroundColor: (data['color'] as Color).withValues(alpha: 0.2),
                 radius: 22,
                 child: Text(
                   data['initials'] as String,
@@ -1610,10 +1623,10 @@ class FAQSection extends ConsumerWidget {
               ),
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: isOpen ? kPink.withOpacity(0.08) : kCard,
+                color: isOpen ? kPink.withValues(alpha: 0.08) : kCard,
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(
-                  color: isOpen ? kPink.withOpacity(0.4) : kDivider,
+                  color: isOpen ? kPink.withValues(alpha: 0.4) : kDivider,
                 ),
               ),
               child: Column(
@@ -1879,7 +1892,7 @@ class _RegistrationSectionState extends ConsumerState<RegistrationSection> {
                         borderRadius: BorderRadius.circular(30),
                       ),
                       elevation: 6,
-                      shadowColor: kPink.withOpacity(0.4),
+                      shadowColor: kPink.withValues(alpha: 0.4),
                     ),
                     child: const Text(
                       'BOOK NOW',
@@ -2013,9 +2026,9 @@ class SectionContent extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
             decoration: BoxDecoration(
-              color: kPink.withOpacity(0.1),
+              color: kPink.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: kPink.withOpacity(0.3)),
+              border: Border.all(color: kPink.withValues(alpha: 0.3)),
             ),
             child: Text(
               tag,
@@ -2067,15 +2080,21 @@ class BFLogo extends StatelessWidget {
           width: size,
           height: size,
           decoration: BoxDecoration(
-            gradient: const LinearGradient(colors: [kPink, kPurple]),
+            gradient: const LinearGradient(
+              colors: [Color(0xFF1D032F), Color(0xFF761942), Color(0xFF1D032F)],
+            ),
             borderRadius: BorderRadius.circular(size * 0.22),
+            border: Border.all(
+              color: const Color(0x40FFFFFF),
+              width: 1.5,
+            ),
           ),
           alignment: Alignment.center,
           // Use a bundled asset; falls back to a music icon if missing.
           child: Image.asset(
             'assets/logo/logo.png',
             width: size * 0.55,
-            errorBuilder: (_, __, ___) => Icon(
+            errorBuilder: (_, _, _) => Icon(
               Icons.music_note_rounded,
               color: Colors.white,
               size: size * 0.55,
@@ -2173,7 +2192,7 @@ class GradientButton extends StatelessWidget {
           borderRadius: BorderRadius.circular(30),
           boxShadow: [
             BoxShadow(
-              color: kPink.withOpacity(0.4),
+              color: kPink.withValues(alpha: 0.4),
               blurRadius: 12,
               offset: const Offset(0, 4),
             ),

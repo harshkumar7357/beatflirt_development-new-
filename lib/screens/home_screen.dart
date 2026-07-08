@@ -285,9 +285,43 @@ class _NotificationCard extends StatefulWidget {
 class _NotificationCardState extends State<_NotificationCard> {
   bool _isExpanded = false;
 
+  String _cleanHtml(String html) {
+    var cleaned = html;
+
+    // 1. Remove image tags from notification description to prevent huge loading/broken gaps
+    cleaned = cleaned.replaceAll(RegExp(r'<img[^>]*>', caseSensitive: false), '');
+
+    // 2. Remove horizontal rule (hr) tags
+    cleaned = cleaned.replaceAll(RegExp(r'<hr\s*/?>', caseSensitive: false), '');
+
+    // 3. Remove empty or whitespace paragraphs/divs (e.g. <p>&nbsp;</p>, <p></p>, <p><br></p>)
+    cleaned = cleaned.replaceAll(
+      RegExp(r'<(p|div|span|h[1-6])[^>]*>\s*(?:&nbsp;|<br\s*/?>|\s)*\s*</\1>', caseSensitive: false),
+      '',
+    );
+
+    // 4. Replace multiple consecutive <br> tags with a single <br>
+    cleaned = cleaned.replaceAll(
+      RegExp(r'(?:<br\s*/?>\s*){2,}', caseSensitive: false),
+      '<br>',
+    );
+
+    // 5. Strip leading and trailing breaks and whitespace
+    cleaned = cleaned.replaceAll(
+      RegExp(r'^(?:\s|<br\s*/?>|&nbsp;)+|(?:\s|<br\s*/?>|&nbsp;)+$', caseSensitive: false),
+      '',
+    );
+
+    return cleaned.trim();
+  }
+
   /// Strips HTML tags from a string for plain-text preview.
   String _stripHtml(String html) {
-    return html.replaceAll(RegExp(r'<[^>]*>'), '');
+    final cleaned = _cleanHtml(html);
+    return cleaned
+        .replaceAll(RegExp(r'<[^>]*>'), '')
+        .replaceAll('&nbsp;', ' ')
+        .trim();
   }
 
   String _formatDate(String raw) {
@@ -440,7 +474,7 @@ class _NotificationCardState extends State<_NotificationCard> {
                   // Expanded: full HTML rendering
                   if (_isExpanded)
                     Html(
-                      data: notification.description,
+                      data: _cleanHtml(notification.description),
                       style: {
                         "p": Style(
                           fontSize: FontSize(13),
@@ -448,6 +482,20 @@ class _NotificationCardState extends State<_NotificationCard> {
                           margin: Margins.zero,
                           padding: HtmlPaddings.zero,
                         ),
+                        "div": Style(
+                          margin: Margins.zero,
+                          padding: HtmlPaddings.zero,
+                        ),
+                        "body": Style(
+                          margin: Margins.zero,
+                          padding: HtmlPaddings.zero,
+                        ),
+                        "h1": Style(margin: Margins.zero, padding: HtmlPaddings.zero),
+                        "h2": Style(margin: Margins.zero, padding: HtmlPaddings.zero),
+                        "h3": Style(margin: Margins.zero, padding: HtmlPaddings.zero),
+                        "h4": Style(margin: Margins.zero, padding: HtmlPaddings.zero),
+                        "h5": Style(margin: Margins.zero, padding: HtmlPaddings.zero),
+                        "h6": Style(margin: Margins.zero, padding: HtmlPaddings.zero),
                         "br": Style(lineHeight: LineHeight.number(1.4)),
                       },
                     ),

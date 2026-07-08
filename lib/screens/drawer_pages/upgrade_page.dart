@@ -374,7 +374,7 @@ class _UpgradePageState extends ConsumerState<UpgradePage> {
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.06),
+              color: Colors.black.withValues(alpha: 0.06),
               blurRadius: 18,
               offset: const Offset(0, 10),
             ),
@@ -507,7 +507,7 @@ class _UpgradePageState extends ConsumerState<UpgradePage> {
                               ? const Color(0xFF2E102E)
                               : Colors.white,
                           disabledBackgroundColor: isDark
-                              ? Colors.white.withOpacity(0.12)
+                              ? Colors.white.withValues(alpha: 0.12)
                               : Colors.grey.shade300,
                           disabledForegroundColor:
                               isDark ? Colors.white70 : Colors.white70,
@@ -558,7 +558,7 @@ class _UpgradePageState extends ConsumerState<UpgradePage> {
                                   benefit,
                                   style: TextStyle(
                                     color: isDark
-                                        ? Colors.white.withOpacity(0.9)
+                                        ? Colors.white.withValues(alpha: 0.9)
                                         : isHighlight
                                             ? const Color(0xFFE91E63)
                                             : const Color(0xFF2E102E),

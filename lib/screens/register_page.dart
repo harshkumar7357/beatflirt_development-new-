@@ -289,7 +289,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
             child: Image.asset(
               _backgroundImage,
               fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) {
+              errorBuilder: (_, _, _) {
                 return Container(
                   decoration: const BoxDecoration(
                     gradient: LinearGradient(
@@ -384,7 +384,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                     _logoImage,
                     width: 120,
                     fit: BoxFit.contain,
-                    errorBuilder: (_, __, ___) {
+                    errorBuilder: (_, _, _) {
                       return const Text(
                         "Beat Flirt",
                         style: TextStyle(
@@ -585,7 +585,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                           shrinkWrap: true,
                           padding: EdgeInsets.zero,
                           itemCount: _locationSuggestions.length,
-                          separatorBuilder: (_, __) => const Divider(height: 1, color: Color(0xFFF0E5FF)),
+                          separatorBuilder: (_, _) => const Divider(height: 1, color: Color(0xFFF0E5FF)),
                           itemBuilder: (context, index) {
                             final item = _locationSuggestions[index];
                             return ListTile(
@@ -713,7 +713,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
           Radio<String>(
             value: value,
             groupValue: _profileType,
-            activeColor: const Color(0xFF7B3FA3),
+            activeColor: const Color(0xFF2F5BFF),
             onChanged: (selected) {
               if (selected == null) return;
               setState(() => _profileType = selected);
@@ -773,7 +773,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
     required ValueChanged<String?> onChanged,
   }) {
     return DropdownButtonFormField<String>(
-      value: value,
+      initialValue: value,
       isExpanded: true,
       hint: const Text(
         "Please Select Gender",
@@ -975,7 +975,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
           children: [
             Checkbox(
               value: _acceptedTerms,
-              activeColor: const Color(0xFF7B3FA3),
+              activeColor: const Color(0xFF2F5BFF),
               checkColor: Colors.white,
               side: const BorderSide(color: Colors.white70),
               onChanged: (v) {
@@ -1079,11 +1079,11 @@ class _GradientRegisterButton extends StatelessWidget {
           gradient: const LinearGradient(
             begin: Alignment.centerLeft,
             end: Alignment.centerRight,
-            colors: [Color(0xFF5A2D82), Color(0xFF7B3FA3)],
+            colors: [Color(0xFF2F5BFF), Color(0xFF6C7CFF)],
           ),
           boxShadow: [
             BoxShadow(
-              color: const Color(0xFF7B3FA3).withValues(alpha: 0.36),
+              color: const Color(0xFF2F5BFF).withValues(alpha: 0.35),
               blurRadius: 18,
               offset: const Offset(0, 10),
             ),

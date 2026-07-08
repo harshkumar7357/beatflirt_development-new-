@@ -1195,7 +1195,7 @@ class _CelebrityProfileDetailPageState
                 child: ListView.separated(
                   shrinkWrap: true,
                   itemCount: _calSlots.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 8),
+                  separatorBuilder: (_, _) => const SizedBox(height: 8),
                   itemBuilder: (ctx, i) {
                     final s = _calSlots[i];
                     return Container(

@@ -78,7 +78,9 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
         ref.read(membershipProvider.notifier).fetchUserMembershipPlan();
       }
 
-      final Widget nextPage = loggedIn ? const HomePage() : const BeatFlirtLandingPage();
+      final Widget nextPage = loggedIn
+          ? const HomePage()
+          : const BeatFlirtLandingPage();
 
       Get.offAll(() => nextPage);
     } catch (_) {

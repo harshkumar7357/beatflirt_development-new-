@@ -856,7 +856,7 @@ class _SpeedDatePageState extends State<SpeedDatePage> {
                 Positioned.fill(
                   child: IgnorePointer(
                     child: Container(
-                      color: Colors.black.withOpacity(0.04),
+                      color: Colors.black.withValues(alpha: 0.04),
                       alignment: Alignment.topCenter,
                       padding: const EdgeInsets.only(top: 8),
                       child: const LinearProgressIndicator(
@@ -1272,7 +1272,7 @@ class _SpeedDatePageState extends State<SpeedDatePage> {
     ValueChanged<String?> onChanged,
   ) {
     return DropdownButtonFormField<String>(
-      value: value.isEmpty ? null : value,
+      initialValue: value.isEmpty ? null : value,
       decoration: _inputDecoration(hint),
       items: values
           .map((v) => DropdownMenuItem(value: v, child: Text(v)))

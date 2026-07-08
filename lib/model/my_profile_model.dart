@@ -1,5 +1,5 @@
-
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 
 class ProfileOption {
   final String id;
@@ -796,11 +796,15 @@ class AlbumImageModel {
   final String id;
   final String albumId;
   final String image;
+  final String video;
+  final bool isVideo;
 
   AlbumImageModel({
     required this.id,
     required this.albumId,
     required this.image,
+    required this.video,
+    required this.isVideo,
   });
 
   factory AlbumImageModel.fromJson(Map<String, dynamic> json) {
@@ -808,6 +812,8 @@ class AlbumImageModel {
       id: json['id']?.toString() ?? '',
       albumId: json['album_id']?.toString() ?? '',
       image: json['image']?.toString() ?? '',
+      video: json['video']?.toString() ?? '',
+      isVideo: json['video_status']?.toString() == '1',
     );
   }
 }
@@ -891,7 +897,8 @@ class VideoItem {
     Map<String, dynamic> json, {
     required bool approved,
   }) {
-    String path = (json['profile_video'] ?? json['video_path'] ?? json['video'] ?? '').toString().trim();
+    debugPrint('[VideoTab] Parsing VideoItem: $json');
+    String path = (json['profile_video'] ?? json['video_path'] ?? json['video'] ?? json['file_name'] ?? json['video_name'] ?? '').toString().trim();
     if (path.contains('public_html/app.beatflirtevent.com/')) {
       path = path.replaceFirst(
         '/home/beatflirtevent/public_html/app.beatflirtevent.com/',
@@ -986,7 +993,8 @@ class PhotoItem {
   });
 
   factory PhotoItem.fromJson(Map<String, dynamic> json) {
-    String path = (json['profile_image'] ?? json['image'] ?? '')
+    debugPrint('[PhotosTab] Parsing PhotoItem: $json');
+    String path = (json['profile_image'] ?? json['image'] ?? json['image_path'] ?? json['file_name'] ?? json['image_name'] ?? '')
         .toString()
         .trim();
 
@@ -1016,7 +1024,7 @@ class PhotoItem {
     return PhotoItem(
       id: (json['id'] ?? '').toString(),
       imageUrl: path,
-      isApproved: (json['status'] ?? '').toString() == '1',
+      isApproved: (json['status'] ?? '').toString() == '1' || json['status']?.toString() == '1',
       isMain: (json['set_profile'] ?? '').toString() == '1',
     );
   }

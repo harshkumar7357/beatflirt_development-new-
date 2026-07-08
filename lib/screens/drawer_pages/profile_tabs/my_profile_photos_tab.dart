@@ -8,6 +8,9 @@ import 'package:image_picker/image_picker.dart';
 import 'package:beatflirt/model/my_profile_model.dart';
 import 'package:beatflirt/Api_services/api_service.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:beatflirt/screens/drawer_pages/profile_tabs/my_profile_home_tab.dart';
+import 'package:beatflirt/core/utils/custom_snackbar.dart';
+import 'package:beatflirt/providers/profile_provider.dart';
 
 class PhotosTabNotifier extends Notifier<PhotosTabState> {
   @override
@@ -33,6 +36,9 @@ class PhotosTabNotifier extends Notifier<PhotosTabState> {
 
       final approvedRes = await ApiService().getApprovedPhotos(token: token);
       final pendingRes = await ApiService().getPendingPhotos(token: token);
+
+      debugPrint('[PhotosTab] Approved Photos Raw Response: $approvedRes');
+      debugPrint('[PhotosTab] Pending Photos Raw Response: $pendingRes');
 
       List<PhotoItem> approvedList = [];
       List<PhotoItem> pendingList = [];
@@ -88,26 +94,37 @@ class PhotosTabNotifier extends Notifier<PhotosTabState> {
     );
 
     try {
-      final bytes = await picked.readAsBytes();
-      final base64String = base64Encode(bytes);
-
-      final fileName = picked.path.split('/').last;
-      final extension = fileName.split('.').last.toLowerCase();
-
-      final mimeExtension = extension == 'png' ? 'png' : 'jpeg';
-      final dataUri = 'data:image/$mimeExtension;base64,$base64String';
-
       final token = await AuthService.getToken();
       if (token == null || token.isEmpty) return;
 
-      final response = await ApiService().uploadImageBase64(token: token, base64Image: dataUri);
+      final bytes = await picked.readAsBytes();
+      final base64String = base64Encode(bytes);
+      final extension = picked.path.split('.').last.toLowerCase();
+      final mimeExtension = extension == 'png' ? 'png' : 'jpeg';
+      final dataUri = 'data:image/$mimeExtension;base64,$base64String';
+
+      final response = await ApiService().uploadImageBase64(
+        token: token,
+        base64Image: dataUri,
+      );
 
       if (response['status']?.toString() == '200') {
         final imageName = response['data']?.toString();
 
         if (imageName != null && imageName.isNotEmpty) {
-          await ApiService().linkProfileImage(token: token, imageName: imageName);
+          final profileType = ref.read(profileProvider).profile?.profileType ?? 'single';
+          await ApiService().linkProfileImage(
+            token: token,
+            imageName: imageName,
+            profileType: profileType,
+          );
         }
+
+        state = state.copyWith(
+          pendingPhotos: state.pendingPhotos
+              .where((p) => p.id != newItem.id)
+              .toList(),
+        );
 
         await fetchPhotos();
       } else {
@@ -169,6 +186,28 @@ class PhotosTabNotifier extends Notifier<PhotosTabState> {
         approvedPhotos: originalApproved,
         pendingPhotos: originalPending,
       );
+    }
+  }
+
+  Future<bool> setAsProfileImage(PhotoItem item) async {
+    try {
+      final token = await AuthService.getToken();
+      if (token == null || token.isEmpty) return false;
+
+      final res = await ApiService().updateSetProfileImage(
+        token: token,
+        imageId: item.id,
+      );
+
+      if (res['status']?.toString() == '200') {
+        await fetchPhotos();
+        ref.read(viewSingleProfileProvider.notifier).fetchProfile();
+        return true;
+      }
+      return false;
+    } catch (e) {
+      debugPrint('[PhotosTab] setAsProfileImage error: $e');
+      return false;
     }
   }
 }
@@ -427,28 +466,74 @@ class _MyProfilePhotosTabState extends ConsumerState<MyProfilePhotosTab> {
           ),
           Padding(
             padding: const EdgeInsets.all(8),
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(
-                  item.isApproved
-                      ? Icons.check_circle
-                      : Icons.access_time_filled,
-                  size: 13,
-                  color: Colors.black54,
-                ),
-                const SizedBox(width: 4),
-                Expanded(
-                  child: Text(
-                    item.isApproved
-                        ? (item.isMain ? 'Profile Pic' : 'Approved')
-                        : 'Awaiting Approval',
-                    style: const TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w600,
+                Row(
+                  children: [
+                    Icon(
+                      item.isApproved
+                          ? Icons.check_circle
+                          : Icons.access_time_filled,
+                      size: 13,
+                      color: item.isApproved ? Colors.green : Colors.black54,
                     ),
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Text(
+                        item.isApproved
+                            ? (item.isMain ? 'Profile Pic' : 'Approved')
+                            : 'Awaiting Approval',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                          color: item.isMain ? const Color(0xFFFF2D87) : Colors.black87,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
                 ),
+                if (item.isApproved && !item.isMain) ...[
+                  const SizedBox(height: 6),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 26,
+                    child: OutlinedButton(
+                      onPressed: () async {
+                        final success = await notifier.setAsProfileImage(item);
+                        if (success) {
+                          CustomSnackbar.show(
+                            'Success',
+                            'Profile image updated successfully',
+                            isError: false,
+                          );
+                        } else {
+                          CustomSnackbar.show(
+                            'Error',
+                            'Failed to set profile image',
+                            isError: true,
+                          );
+                        }
+                      },
+                      style: OutlinedButton.styleFrom(
+                        side: const BorderSide(color: Color(0xFFFF2D87), width: 1),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        padding: EdgeInsets.zero,
+                      ),
+                      child: const Text(
+                        'Set Profile Pic',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFFFF2D87),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
